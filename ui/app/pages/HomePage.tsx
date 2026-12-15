@@ -181,13 +181,31 @@ export const HomePage = () => {
           overflow: "hidden",
           borderRadius: 24,
           background: Colors.Background.Container.Neutral.Default,
-          minHeight: 260,
         }}
       >
         {wide && (
-          <div style={{ position: "absolute", inset: 0 }}>
-            <CommunityBanner />
-          </div>
+          <>
+            {/* Reaches a little past the right edge, which moves the illustration to the right. */}
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                right: "-3%",
+              }}
+            >
+              <CommunityBanner />
+            </div>
+            {/* Keeps the text readable where the illustration reaches behind it. */}
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: `linear-gradient(90deg, ${Colors.Background.Container.Neutral.Default} 0%, ${Colors.Background.Container.Neutral.Default} 52%, transparent 74%)`,
+              }}
+            />
+          </>
         )}
         <Flex
           flexDirection="column"
@@ -197,36 +215,30 @@ export const HomePage = () => {
             position: "relative",
             minHeight: 260,
             padding: 40,
-            maxWidth: wide ? "55%" : undefined,
+            maxWidth: wide ? "66%" : undefined,
           }}
         >
           <Heading level={2} as="h1">
             Dynatrace, built by its community
           </Heading>
           <Paragraph>
-            Dynatrace has a great global community. Its members build apps and
-            extensions that make Dynatrace more useful, yet much of this work is
-            never published or shared, so others cannot use it or build on it.
+            Dynatrace has a great community. Its members build apps and
+            extensions that make it even more powerful. Much of this work is
+            worth sharing, so others can use it or build on top of it.
+          </Paragraph>
+          <Paragraph>
+            The Community Marketplace for Dynatrace © provides a platform to
+            share this work, gives these additions more visibility and inspires
+            others to enhance the functionality of Dynatrace.
+          </Paragraph>
+          <Paragraph>
+            Inspired by our long history with Dynatrace, we at{" "}
+            <ExternalLink href={WEBSITE}>360Performance</ExternalLink> started
+            this community project and invite all Dynatrace enthusiasts to
+            contribute to the marketplace.
           </Paragraph>
         </Flex>
       </div>
-      <Paragraph>
-        The Dynatrace Community Marketplace © is an open platform to change
-        that. It gives these valuable additions more visibility, so they can
-        provide real value to other Dynatrace users, and it inspires others to
-        enhance the functionality of Dynatrace.
-      </Paragraph>
-      <Paragraph>
-        Inspired by our long history with Dynatrace, we at{" "}
-        <ExternalLink href={WEBSITE}>360Performance</ExternalLink> started this
-        community project and invite all Dynatrace enthusiasts to contribute to
-        the Community Marketplace.
-      </Paragraph>
-      <Paragraph>
-        Add GitHub organisations or repositories as sources. The marketplace
-        lists the community apps it finds there, in the "my" namespace, and
-        installs or updates them in one click.
-      </Paragraph>
 
       <Flex alignItems="center" gap={16} flexFlow="wrap">
         <Button loading={scanning} disabled={busy} onClick={() => void scan()}>

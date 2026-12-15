@@ -146,7 +146,8 @@ export async function addSource(
       schemaId: SCHEMA_ID,
       value: {
         url,
-        token,
+        // A secret must not be empty, so a source without a token has no token property.
+        ...(token ? { token } : {}),
         description,
         enabled: options.enabled ?? true,
         curated: options.curated ?? false,

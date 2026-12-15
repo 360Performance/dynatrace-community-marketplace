@@ -57,7 +57,8 @@ export default async function (
       next.description = payload.description;
     }
     if (payload.removeToken) {
-      next.token = "";
+      // A secret must not be empty, so removing the token removes the property.
+      delete next.token;
     } else if (payload.token) {
       next.token = payload.token;
     }

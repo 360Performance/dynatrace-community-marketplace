@@ -16,8 +16,8 @@ export const App = () => {
           <Header />
         </PageLayout.Header>
         <PageLayout.Content>
-          {/* Like the Dynatrace Hub: content is centred and about 92% wide. */}
-          <div style={{ width: "92%", margin: "0 auto" }}>
+          {/* Like the Dynatrace Hub: content is centred and about 85% wide. */}
+          <div style={{ width: "85%", margin: "0 auto" }}>
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/sources" element={<SourcesPage />} />

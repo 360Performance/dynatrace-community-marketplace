@@ -1,6 +1,5 @@
 import React from "react";
 import { Flex } from "@dynatrace/strato-components/layouts";
-import { Text } from "@dynatrace/strato-components/typography";
 import { Tooltip } from "@dynatrace/strato-components/overlays";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 
@@ -32,19 +31,16 @@ const Star = ({ filled }: { filled: boolean }) => (
   </svg>
 );
 
-/** Five stars filled by the number of GitHub stars, with the exact count next to them. */
+/** Five stars filled by the number of GitHub stars; the exact count is in the tooltip. */
 export const StarRating = ({ stars }: { stars: number }) => {
   const rating = ratingFor(stars);
   const label = `${stars} ${stars === 1 ? "star" : "stars"} on GitHub`;
   return (
     <Tooltip text={label}>
-      <Flex alignItems="center" gap={8} role="img" aria-label={label}>
-        <Flex gap={2}>
-          {Array.from({ length: MAX_RATING }, (_, i) => (
-            <Star key={i} filled={i < rating} />
-          ))}
-        </Flex>
-        <Text>{stars}</Text>
+      <Flex gap={2} role="img" aria-label={label}>
+        {Array.from({ length: MAX_RATING }, (_, i) => (
+          <Star key={i} filled={i < rating} />
+        ))}
       </Flex>
     </Tooltip>
   );

@@ -23,11 +23,18 @@ export interface FoundApp {
   name: string;
   version: string;
   description?: string;
+  /** The app icon as a data URI. */
+  icon?: string;
   repository: string;
   repositoryUrl: string;
   releases: Release[];
 }
 
 export type ScanResponse =
-  | { apps: FoundApp[]; scannedRepositories: number; truncated: boolean }
+  | {
+      apps: FoundApp[];
+      scannedRepositories: number;
+      truncated: boolean;
+      rateLimited: boolean;
+    }
   | { error: string };

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { functions } from "@dynatrace-sdk/app-utils";
 import { Button } from "@dynatrace/strato-components/buttons";
 import {
   EmptyState,
@@ -11,38 +10,50 @@ import {
   DataTable,
   type DataTableColumnDef,
 } from "@dynatrace/strato-components/tables";
-import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
+import {
+  ExternalLink,
+  Heading,
+  Paragraph,
+} from "@dynatrace/strato-components/typography";
+import { AppIcon } from "../components/AppIcon";
 import { TableCell } from "../components/TableCell";
 import { InstallStatus } from "../components/InstallStatus";
-import type { GithubReleaseResponse, Release } from "../githubRelease.types";
 import { useScan, type FoundAppWithSource } from "../hooks/ScanProvider";
 import { useInstall } from "../hooks/useInstall";
-import { TABLE_VARIANT } from "../tableVariant";
+import {
+  installFromSource,
+  isUpdateAvailable,
+  pickRelease,
+} from "../installFromSource";
 import { loadInstalledApps } from "../installedApps";
+import { TABLE_VARIANT } from "../tableVariant";
 
 interface Row extends FoundAppWithSource {
   installedVersion?: string;
+  installedIcon?: string;
 }
 
-/** The newest stable release with a .zip asset, or the newest pre-release if there is none. */
-function pickRelease(
-  releases: Release[],
-): { release: Release; assetId: string } | undefined {
-  const release = releases.find((r) => !r.prerelease) ?? releases[0];
-  return release ? { release, assetId: release.assets[0].id } : undefined;
-}
+const WEBSITE = "https://360performance.net";
 
 export const HomePage = () => {
-  const { apps, results, scanning, scanned, error, scan } = useScan();
+  const { apps, results, scanning, scanned, scannedAt, error, scan } =
+    useScan();
   const { state, start, reset } = useInstall();
-  const [installed, setInstalled] = useState<Record<string, string>>({});
+  const [installed, setInstalled] = useState<
+    Record<string, { version: string; iconHref?: string }>
+  >({});
   const busy = state.phase === "installing";
 
   const refreshInstalled = useCallback(async () => {
     try {
       const list = await loadInstalledApps();
       setInstalled(
-        Object.fromEntries(list.map((app) => [app.id, app.version])),
+        Object.fromEntries(
+          list.map((app) => [
+            app.id,
+            { version: app.version, iconHref: app.iconHref },
+          ]),
+        ),
       );
     } catch {
       // The installed version is only a hint, so a failure must not block the page.
@@ -59,81 +70,86 @@ export const HomePage = () => {
     }
   }, [state.phase, refreshInstalled]);
 
-  const onInstall = (app: Row) => {
-    const pick = pickRelease(app.releases);
-    if (!pick) {
-      return;
-    }
-    const [owner, repo] = app.repository.split("/");
-    void start(`Installing ${app.name} ${pick.release.tag}…`, async () => {
-      const response = await functions.call("github-release", {
-        data: {
-          action: "install",
-          owner,
-          repo,
-          assetId: pick.assetId,
-          sourceId: app.sourceId,
-        },
-      });
-      const result = (await response.json()) as GithubReleaseResponse;
-      if ("error" in result) {
-        throw new Error(result.error);
-      }
-      if (!("appId" in result)) {
-        throw new Error("The function returned an unexpected response.");
-      }
-      return result;
-    });
-  };
-
   const rows = useMemo<Row[]>(
-    () => apps.map((app) => ({ ...app, installedVersion: installed[app.id] })),
+    () =>
+      apps.map((app) => ({
+        ...app,
+        installedVersion: installed[app.id]?.version,
+        installedIcon: installed[app.id]?.iconHref,
+      })),
     [apps, installed],
   );
 
   const columns = useMemo<DataTableColumnDef<Row>[]>(
     () => [
-      { id: "name", header: "Name", accessor: "name" },
+      {
+        id: "name",
+        header: "Name",
+        accessor: "name",
+        width: "1.5fr",
+        cell: ({ rowData }) => (
+          <TableCell>
+            <span
+              title={rowData.id}
+              style={{ display: "flex", alignItems: "center", gap: 12 }}
+            >
+              <AppIcon src={rowData.icon ?? rowData.installedIcon} />
+              {rowData.name}
+            </span>
+          </TableCell>
+        ),
+      },
       {
         id: "description",
         header: "Description",
         accessor: (row) => row.description ?? "",
         width: "2fr",
       },
-      { id: "id", header: "App ID", accessor: "id" },
+      { id: "repository", header: "Repository", accessor: "repository" },
       {
         id: "release",
         header: "Latest release",
         accessor: (row) =>
           pickRelease(row.releases)?.release.tag ??
           "No release with a .zip asset",
+        width: "content",
       },
-      {
-        id: "installed",
-        header: "Installed version",
-        accessor: (row) => row.installedVersion ?? "Not installed",
-      },
-      { id: "repository", header: "Repository", accessor: "repository" },
       {
         id: "actions",
-        header: "Actions",
+        header: "Action",
         accessor: "id",
         disableSorting: true,
-        cell: ({ rowData }) => (
-          <TableCell>
-            <Button
-              size="condensed"
-              disabled={busy || !pickRelease(rowData.releases)}
-              onClick={() => onInstall(rowData)}
-            >
-              {rowData.installedVersion ? "Update" : "Install"}
-            </Button>
-          </TableCell>
-        ),
+        width: "content",
+        // Install if the app is not installed, Update if a newer release exists, else nothing.
+        cell: ({ rowData }) => {
+          const hasRelease = pickRelease(rowData.releases) !== undefined;
+          const label = !rowData.installedVersion
+            ? "Install"
+            : isUpdateAvailable(rowData, rowData.installedVersion)
+              ? "Update"
+              : undefined;
+          return (
+            <TableCell>
+              {label && hasRelease && (
+                <Button
+                  size="condensed"
+                  disabled={busy}
+                  onClick={() =>
+                    void start(
+                      `${label === "Install" ? "Installing" : "Updating"} ${rowData.name}…`,
+                      () => installFromSource(rowData),
+                    )
+                  }
+                >
+                  {label}
+                </Button>
+              )}
+            </TableCell>
+          );
+        },
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- onInstall only reads values that change with `busy`
-    [busy],
+    [busy, start],
   );
 
   return (
@@ -142,22 +158,39 @@ export const HomePage = () => {
         Community Marketplace
       </Heading>
       <Paragraph>
-        The 360Performance © Community Marketplace is a management component for
-        Dynatrace apps. It installs and updates apps from outside the official
-        Dynatrace Hub, either from a .zip file or straight from a GitHub
-        release. It handles only apps in the "my" namespace, which are provided
-        by the community. Dynatrace offers no built-in way to distribute such
-        apps, so add GitHub organisations or repositories as sources and find,
-        install and update them in one place.
+        Dynatrace has a great global community. Its members build apps and
+        extensions that make Dynatrace more useful, yet much of this work is
+        never published or shared, so others cannot use it or build on it.
+      </Paragraph>
+      <Paragraph>
+        The <ExternalLink href={WEBSITE}>360Performance</ExternalLink> ©
+        Community Marketplace is an open platform to change that. It gives these
+        valuable additions more visibility, so they can provide real value to
+        other Dynatrace users, and it inspires others to enhance the
+        functionality of Dynatrace.
+      </Paragraph>
+      <Paragraph>
+        Inspired by our long history with Dynatrace, we at{" "}
+        <ExternalLink href={WEBSITE}>360Performance</ExternalLink> started this
+        community project and invite all Dynatrace enthusiasts to contribute to
+        the Community Marketplace.
+      </Paragraph>
+      <Paragraph>
+        Add GitHub organisations or repositories as sources. The marketplace
+        lists the community apps it finds there, in the "my" namespace, and
+        installs or updates them in one click.
       </Paragraph>
 
-      <Flex>
+      <Flex alignItems="center" gap={16} flexFlow="wrap">
         <Button loading={scanning} disabled={busy} onClick={() => void scan()}>
           <Button.Prefix>
             <RefreshIcon />
           </Button.Prefix>
           Scan sources
         </Button>
+        {scannedAt && (
+          <Paragraph>Last scan: {scannedAt.toLocaleTimeString()}</Paragraph>
+        )}
       </Flex>
       {error && (
         <MessageContainer variant="critical">
@@ -173,6 +206,16 @@ export const HomePage = () => {
             </MessageContainer.Title>
             <MessageContainer.Description>
               {result.error}
+            </MessageContainer.Description>
+          </MessageContainer>
+        ) : result.rateLimited ? (
+          <MessageContainer key={result.sourceId} variant="warning">
+            <MessageContainer.Title>
+              Scan of {result.url} is incomplete
+            </MessageContainer.Title>
+            <MessageContainer.Description>
+              GitHub's rate limit was reached, so only the apps found so far are
+              listed. Add an access token to this source or scan again later.
             </MessageContainer.Description>
           </MessageContainer>
         ) : result.truncated ? (
@@ -214,7 +257,12 @@ export const HomePage = () => {
           sortable
           fullWidth
           variant={TABLE_VARIANT}
-        />
+        >
+          <DataTable.Pagination
+            defaultPageSize={10}
+            pageSizeOptions={[10, 25, 50]}
+          />
+        </DataTable>
       )}
       <InstallStatus state={state} onDismiss={reset} />
     </Flex>

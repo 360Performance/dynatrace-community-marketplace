@@ -38,7 +38,9 @@ import {
   UploadIcon,
 } from "@dynatrace/strato-icons";
 import { TableCell } from "../components/TableCell";
-import { useScan } from "../hooks/ScanProvider";
+import { useScan, type FoundAppWithSource } from "../hooks/ScanProvider";
+import { installFromSource, isUpdateAvailable } from "../installFromSource";
+import { AppIcon } from "../components/AppIcon";
 import { InstallStatus } from "../components/InstallStatus";
 import { describeError, installBundle, useInstall } from "../hooks/useInstall";
 import { TABLE_VARIANT } from "../tableVariant";
@@ -53,6 +55,7 @@ const STATUS_FILTERS = [
   { value: "OK", label: "Ok" },
   { value: "PENDING", label: "Pending" },
   { value: "DEACTIVATED", label: "Deactivated" },
+  { value: "UPDATE", label: "Update available" },
   { value: "ERROR", label: "Error" },
 ];
 
@@ -60,34 +63,25 @@ interface Row extends InstalledApp {
   /** Repository the app was found in by the last scan, if any. */
   repository?: string;
   repositoryUrl?: string;
+  /** The app as found by the last scan, with its releases. */
+  found?: FoundAppWithSource;
+  updateAvailable: boolean;
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });
 
-const AppIcon = ({ app }: { app: InstalledApp }) => {
-  const [failed, setFailed] = useState(false);
-  const size = 32;
-  if (!app.iconHref || failed) {
-    // Keeps the names aligned when an app has no icon or it cannot be loaded.
-    return (
-      <span style={{ width: size, height: size, flexShrink: 0 }} aria-hidden />
-    );
-  }
-  return (
-    <img
-      src={app.iconHref}
-      alt=""
-      width={size}
-      height={size}
-      style={{ flexShrink: 0 }}
-      onError={() => setFailed(true)}
-    />
-  );
-};
-
-const StatusChip = ({ status }: { status: string }) => {
+const StatusChip = ({
+  status,
+  updateAvailable,
+}: {
+  status: string;
+  updateAvailable: boolean;
+}) => {
   switch (status) {
     case "OK":
+      if (updateAvailable) {
+        return <Chip color="warning">Update available</Chip>;
+      }
       return (
         <Chip color="success">
           <Chip.Prefix>
@@ -184,13 +178,17 @@ export const InstalledPage = () => {
           ...app,
           repository: found?.repository,
           repositoryUrl: found?.repositoryUrl,
+          found,
+          updateAvailable: isUpdateAvailable(found, app.version),
         };
       })
       .filter(
         (app) =>
           statusFilter === "all" ||
           statusFilter === null ||
-          app.status === statusFilter,
+          (statusFilter === "UPDATE"
+            ? app.updateAvailable
+            : app.status === statusFilter),
       )
       .filter(
         (app) =>
@@ -215,7 +213,7 @@ export const InstalledPage = () => {
               title={rowData.id}
               style={{ display: "flex", alignItems: "center", gap: 12 }}
             >
-              <AppIcon app={rowData} />
+              <AppIcon src={rowData.iconHref ?? rowData.found?.icon} />
               {rowData.name}
             </span>
           </TableCell>
@@ -265,12 +263,18 @@ export const InstalledPage = () => {
       {
         id: "status",
         header: "Status",
-        accessor: "status",
+        accessor: (row) =>
+          row.status === "OK" && row.updateAvailable
+            ? "Update available"
+            : row.status,
         alignment: "right",
         width: "content",
         cell: ({ rowData }) => (
           <TableCell align="right">
-            <StatusChip status={rowData.status} />
+            <StatusChip
+              status={rowData.status}
+              updateAvailable={rowData.updateAvailable}
+            />
           </TableCell>
         ),
       },
@@ -280,10 +284,13 @@ export const InstalledPage = () => {
         accessor: "id",
         disableSorting: true,
         width: "content",
-        cell: ({ rowData }) =>
-          rowData.id === OWN_APP_ID ? (
-            <></>
-          ) : (
+        cell: ({ rowData }) => {
+          const canUpdate = rowData.found !== undefined;
+          const canUninstall = rowData.id !== OWN_APP_ID;
+          if (!canUpdate && !canUninstall) {
+            return <></>;
+          }
+          return (
             <TableCell>
               <Menu>
                 <Menu.Trigger aria-label={`Actions for ${rowData.name}`}>
@@ -297,19 +304,37 @@ export const InstalledPage = () => {
                   </Button>
                 </Menu.Trigger>
                 <Menu.Content>
-                  <Menu.Item
-                    disabled={rowData.status === "PENDING_DELETION"}
-                    onSelect={() => setToUninstall(rowData)}
-                  >
-                    Uninstall
-                  </Menu.Item>
+                  {canUpdate && (
+                    <Menu.Item
+                      disabled={!rowData.updateAvailable || installing}
+                      onSelect={() => {
+                        if (rowData.found) {
+                          void install.start(`Updating ${rowData.name}…`, () =>
+                            installFromSource(rowData.found!),
+                          );
+                        }
+                      }}
+                    >
+                      Update
+                    </Menu.Item>
+                  )}
+                  {canUninstall && (
+                    <Menu.Item
+                      disabled={rowData.status === "PENDING_DELETION"}
+                      onSelect={() => setToUninstall(rowData)}
+                    >
+                      Uninstall
+                    </Menu.Item>
+                  )}
                 </Menu.Content>
               </Menu>
             </TableCell>
-          ),
+          );
+        },
       },
     ],
-    [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- install.start is stable
+    [installing],
   );
 
   return (
@@ -397,7 +422,12 @@ export const InstalledPage = () => {
           sortable
           fullWidth
           variant={TABLE_VARIANT}
-        />
+        >
+          <DataTable.Pagination
+            defaultPageSize={10}
+            pageSizeOptions={[10, 25, 50]}
+          />
+        </DataTable>
       )}
       <Modal
         title="Uninstall app"

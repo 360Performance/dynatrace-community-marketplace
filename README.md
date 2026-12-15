@@ -3,8 +3,8 @@
 A Dynatrace app that installs and uninstalls other Dynatrace apps. It has these features:
 
 1. **Upload app**: on the Manage page, pick a .zip bundle in the browser and install it.
-2. **Sources and scanning**: configure GitHub organisations, users or single repositories (with an optional description and access token for private ones). Sources can be edited and switched off without removing them, and the same link cannot be added twice. The start page scans them and lists the community apps found, with the latest release and the installed version, and installs or updates an app with one click.
-3. **Manage** (installed apps): list the apps in the `my` namespace with their version, source and status, and uninstall them after a confirmation. This app cannot uninstall itself.
+2. **Sources and scanning**: configure GitHub organisations, users or single repositories (with an optional description and access token for private ones). Sources can be edited and switched off without removing them, and the same link cannot be added twice. The start page scans them and lists the community apps found, with its icon, description, repository and latest release, and installs or updates an app with one click. The action is Install for apps that are not installed and Update when a newer release exists.
+3. **Manage** (installed apps): list the apps in the `my` namespace with their version, source and status (Ok, or Update available when a newer release exists in a source), update them from the ⋮ menu and uninstall them after a confirmation. This app cannot uninstall itself.
 
 Installing a bundle for an app that already exists updates that app. The app polls the registry until the installation reaches `OK` or `ERROR`.
 
@@ -21,9 +21,19 @@ The app declares these scopes in `app.config.json`: `app-engine:apps:install`, `
 
 Sources are app settings objects (`settings/schemas/repository-source.schema.json`), shared by everyone who uses the app in the environment. The token is a `secret` property: the UI only sees a masked value, and only the app functions read it in plain text. To replace or remove a token, edit the source. Changing the link of a source that has a token requires entering the token again or removing it. Editing, enabling and disabling a source run in the function `api/update-source.function.ts`, because updating a settings object requires resubmitting its secret.
 
-The function `api/scan-sources.function.ts` scans a source. A repository counts as a community app when its root contains an `app.config.json` (or `app.config.ts`) whose `app.id` is in the `my.` namespace and which has an `app.name` and `app.version`. Releases that provide a `.zip` asset are what can be installed; the newest stable release is used. Archived repositories are skipped, and at most the 100 most recently updated repositories of an organisation are scanned. Only github.com is supported.
+The function `api/scan-sources.function.ts` scans a source. A repository counts as a community app when its root contains an `app.config.json` (or `app.config.ts`) whose `app.id` is in the `my.` namespace and which has an `app.name` and `app.version`. The icon named in `app.icon` (svg, png or jpg, up to 100 KB) is loaded too. Releases that provide a `.zip` asset are what can be installed; the newest stable release is used. Archived repositories are skipped, and at most the 100 most recently updated repositories of an organisation are scanned. Only github.com is supported.
 
 Scanning needs several GitHub requests per repository. Without a token GitHub allows only 60 requests per hour, so use a token for organisations.
+
+## Scale and limits
+
+A scan costs GitHub requests: one to list a source's repositories, one per repository to look at its root, and three more for each app found (config file, releases, icon). GitHub allows 60 requests per hour without a token and 5,000 per hour with one, so use tokens for organisations.
+
+- At most the 100 most recently updated, non-archived repositories of an organisation are scanned. The start page says when more exist.
+- If GitHub's rate limit is reached, the apps found so far are shown with a warning instead of failing the whole source.
+- Sources are scanned three at a time and shown as each one finishes. Results are kept for 15 minutes (in the browser) and reused when the app is opened again; **Scan sources** and any change to the sources scan again.
+- Icons are inlined in the scan result, so they are limited to 40 KB each and 1.5 MB per source.
+- All tables are paged (10, 25 or 50 rows).
 
 ## Setup
 

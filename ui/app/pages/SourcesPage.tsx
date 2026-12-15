@@ -338,7 +338,12 @@ export const SourcesPage = () => {
           sortable
           fullWidth
           variant={TABLE_VARIANT}
-        />
+        >
+          <DataTable.Pagination
+            defaultPageSize={10}
+            pageSizeOptions={[10, 25, 50]}
+          />
+        </DataTable>
       )}
 
       <Modal

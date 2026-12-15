@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { functions } from "@dynatrace-sdk/app-utils";
 import type { FoundApp, ScanResponse } from "../githubRelease.types";
-import { listSources } from "../sources";
+import { listSources, type Source } from "../sources";
 import { describeError } from "./useInstall";
 
 export interface FoundAppWithSource extends FoundApp {
@@ -22,7 +22,13 @@ export interface SourceScanResult {
   url: string;
   scannedRepositories?: number;
   truncated?: boolean;
+  rateLimited?: boolean;
   error?: string;
+}
+
+interface ScanOutcome {
+  apps: FoundAppWithSource[];
+  result: SourceScanResult;
 }
 
 interface ScanContextValue {
@@ -31,15 +37,85 @@ interface ScanContextValue {
   scanning: boolean;
   /** True after the first scan finished, also when there are no sources. */
   scanned: boolean;
+  /** When the shown results were fetched from GitHub. */
+  scannedAt?: Date;
   error?: string;
-  scan: () => Promise<void>;
+  /** Scans all enabled sources again, unless `useCache` allows recent results. */
+  scan: (options?: { useCache?: boolean }) => Promise<void>;
 }
 
 const ScanContext = createContext<ScanContextValue | undefined>(undefined);
 
-async function scanSource(sourceId: string): Promise<ScanResponse> {
-  const response = await functions.call("scan-sources", { data: { sourceId } });
-  return (await response.json()) as ScanResponse;
+// Scanning costs GitHub requests, which are rationed, so recent results are reused.
+const CACHE_KEY = "community-marketplace.scan";
+const CACHE_TTL_MS = 15 * 60 * 1000;
+// A few sources at a time: faster than one by one, without flooding GitHub.
+const SOURCE_CONCURRENCY = 3;
+
+interface CacheEntry {
+  at: number;
+  signature: string;
+  apps: FoundAppWithSource[];
+  results: SourceScanResult[];
+}
+
+/** Changes whenever a source is added, removed, edited, enabled or disabled. */
+const signatureOf = (sources: Source[]) =>
+  sources
+    .map((s) => `${s.id}:${s.version}`)
+    .sort()
+    .join("|");
+
+function readCache(signature: string): CacheEntry | undefined {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    const entry = raw ? (JSON.parse(raw) as CacheEntry) : undefined;
+    return entry &&
+      entry.signature === signature &&
+      Date.now() - entry.at < CACHE_TTL_MS
+      ? entry
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCache(entry: CacheEntry) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // Storage can be full or blocked; the cache is only an optimisation.
+  }
+}
+
+async function scanSource(source: Source): Promise<ScanOutcome> {
+  try {
+    const response = await functions.call("scan-sources", {
+      data: { sourceId: source.id },
+    });
+    const body = (await response.json()) as ScanResponse;
+    if ("error" in body) {
+      return {
+        apps: [],
+        result: { sourceId: source.id, url: source.url, error: body.error },
+      };
+    }
+    return {
+      apps: body.apps.map((app) => ({ ...app, sourceId: source.id })),
+      result: {
+        sourceId: source.id,
+        url: source.url,
+        scannedRepositories: body.scannedRepositories,
+        truncated: body.truncated,
+        rateLimited: body.rateLimited,
+      },
+    };
+  } catch (e) {
+    return {
+      apps: [],
+      result: { sourceId: source.id, url: source.url, error: describeError(e) },
+    };
+  }
 }
 
 /** Keeps the scan results across page navigation so they are not fetched again every time. */
@@ -48,10 +124,11 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
   const [results, setResults] = useState<SourceScanResult[]>([]);
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState(false);
+  const [scannedAt, setScannedAt] = useState<Date>();
   const [error, setError] = useState<string>();
   const running = useRef(false);
 
-  const scan = useCallback(async () => {
+  const scan = useCallback(async (options?: { useCache?: boolean }) => {
     if (running.current) {
       return;
     }
@@ -59,39 +136,54 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
     setScanning(true);
     setError(undefined);
     try {
-      const sources = (await listSources()).filter((source) => source.enabled);
-      const foundApps: FoundAppWithSource[] = [];
-      const sourceResults: SourceScanResult[] = [];
-      for (const source of sources) {
-        try {
-          const response = await scanSource(source.id);
-          if ("error" in response) {
-            sourceResults.push({
-              sourceId: source.id,
-              url: source.url,
-              error: response.error,
-            });
-          } else {
-            foundApps.push(
-              ...response.apps.map((app) => ({ ...app, sourceId: source.id })),
-            );
-            sourceResults.push({
-              sourceId: source.id,
-              url: source.url,
-              scannedRepositories: response.scannedRepositories,
-              truncated: response.truncated,
-            });
-          }
-        } catch (e) {
-          sourceResults.push({
-            sourceId: source.id,
-            url: source.url,
-            error: describeError(e),
-          });
-        }
+      const sources = (await listSources()).filter((s) => s.enabled);
+      const signature = signatureOf(sources);
+      const cached = options?.useCache ? readCache(signature) : undefined;
+      if (cached) {
+        setApps(cached.apps);
+        setResults(cached.results);
+        setScannedAt(new Date(cached.at));
+        return;
       }
-      setApps(foundApps);
-      setResults(sourceResults);
+
+      // Results appear as each source finishes; they are kept in source order.
+      const outcomes: (ScanOutcome | undefined)[] = sources.map(
+        () => undefined,
+      );
+      const publish = () => {
+        const done = outcomes.flatMap((o) => (o ? [o] : []));
+        setApps(done.flatMap((o) => o.apps));
+        setResults(done.map((o) => o.result));
+      };
+      setApps([]);
+      setResults([]);
+      let next = 0;
+      const worker = async () => {
+        while (next < sources.length) {
+          const index = next++;
+          outcomes[index] = await scanSource(sources[index]);
+          publish();
+        }
+      };
+      await Promise.all(
+        Array.from(
+          { length: Math.min(SOURCE_CONCURRENCY, sources.length) },
+          worker,
+        ),
+      );
+
+      const done = outcomes.flatMap((o) => (o ? [o] : []));
+      const at = Date.now();
+      setScannedAt(new Date(at));
+      // Only complete results are worth reusing.
+      if (done.every((o) => !o.result.error && !o.result.rateLimited)) {
+        writeCache({
+          at,
+          signature,
+          apps: done.flatMap((o) => o.apps),
+          results: done.map((o) => o.result),
+        });
+      }
     } catch (e) {
       setError(describeError(e));
     } finally {
@@ -102,12 +194,12 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    void scan();
+    void scan({ useCache: true });
   }, [scan]);
 
   const value = useMemo(
-    () => ({ apps, results, scanning, scanned, error, scan }),
-    [apps, results, scanning, scanned, error, scan],
+    () => ({ apps, results, scanning, scanned, scannedAt, error, scan }),
+    [apps, results, scanning, scanned, scannedAt, error, scan],
   );
   return <ScanContext.Provider value={value}>{children}</ScanContext.Provider>;
 };

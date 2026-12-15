@@ -1,6 +1,6 @@
 {
   "name": "community-marketplace",
-  "version": "0.10.0",
+  "version": "0.11.1",
   "description": "Install Dynatrace app bundles from a .zip upload or a GitHub release",
   "scripts": {
     "build": "dt-app build --optimize --enable-code-splitting",

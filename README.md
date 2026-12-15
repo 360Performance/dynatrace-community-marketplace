@@ -45,6 +45,15 @@ External requests from app functions are blocked by default. Open **Settings →
 - `api.github.com`
 - the host GitHub redirects release downloads to, which currently is `release-assets.githubusercontent.com` (older redirects use `objects.githubusercontent.com`). If an install fails with a connection error, check which host the error names and add it.
 
+## Releasing
+
+Pushing a version tag builds the app bundle and publishes it as a GitHub release, so the Community Marketplace itself can install it from a source. The workflow is `.github/workflows/release.yml`.
+
+1. Bump the version in `app.config.json` and `package.json`.
+2. Commit, then run `git tag v<version> && git push --tags`. The tag must match the version, or the workflow fails.
+
+The workflow needs a repository variable `DT_APP_ENVIRONMENT_URL` and the repository secrets `DT_APP_OAUTH_CLIENT_ID` and `DT_APP_OAUTH_CLIENT_SECRET` for an OAuth client of the target environment. `dt-app` uses them to validate and package the app; nothing is deployed.
+
 ## Notes and limits
 
 - The app function rejects assets over 50 MB; the registry applies its own limits and reports violations.

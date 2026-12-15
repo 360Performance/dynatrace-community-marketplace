@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import { Button } from "@dynatrace/strato-components/buttons";
 import {
   EmptyState,
@@ -14,6 +15,7 @@ import {
 import {
   ExternalLink,
   Heading,
+  Link as TextLink,
   Paragraph,
 } from "@dynatrace/strato-components/typography";
 import { AppIcon } from "../components/AppIcon";
@@ -185,14 +187,14 @@ export const HomePage = () => {
       >
         {wide && (
           <>
-            {/* Reaches a little past the right edge, which moves the illustration to the right. */}
+            {/* As tall as the banner, so it shrinks with it; anchored right and a little past the edge. */}
             <div
               style={{
                 position: "absolute",
                 top: 0,
                 bottom: 0,
-                left: 0,
-                right: "-3%",
+                right: "-2%",
+                aspectRatio: "1600 / 520",
               }}
             >
               <CommunityBanner />
@@ -213,8 +215,7 @@ export const HomePage = () => {
           justifyContent="center"
           style={{
             position: "relative",
-            minHeight: 260,
-            padding: 40,
+            padding: "28px 40px",
             maxWidth: wide ? "66%" : undefined,
           }}
         >
@@ -239,6 +240,15 @@ export const HomePage = () => {
           </Paragraph>
         </Flex>
       </div>
+
+      <Paragraph>
+        Add GitHub organisations or repositories as{" "}
+        <TextLink as={RouterLink} to="/sources">
+          sources
+        </TextLink>
+        . The marketplace lists the community apps it finds there, in the "my"
+        namespace, and installs or updates them in one click.
+      </Paragraph>
 
       <Flex alignItems="center" gap={16} flexFlow="wrap">
         <Button loading={scanning} disabled={busy} onClick={() => void scan()}>

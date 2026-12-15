@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <radialGradient id="hub" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#7FA3FF"/><stop offset=".55" stop-color="#6C5CE0"/><stop offset="1" stop-color="#3A8F95"/>
+    </radialGradient>
+  </defs>
+  <g stroke="#9AA6D6" stroke-width="3" stroke-linecap="round"><line x1="50" y1="50" x2="16.4" y2="34.4"/><line x1="50" y1="50" x2="52.4" y2="16.4"/><line x1="50" y1="50" x2="85.4" y2="36.2"/><line x1="50" y1="50" x2="80.6" y2="71.0"/><line x1="50" y1="50" x2="41.0" y2="83.0"/><line x1="50" y1="50" x2="12.8" y2="65.6"/></g>
+  <circle cx="16.4" cy="34.4" r="7.4" fill="#5B8DEF"/><circle cx="14.3" cy="32.3" r="2.0" fill="#fff" fill-opacity=".75"/><circle cx="52.4" cy="16.4" r="8.7" fill="#7B61D1"/><circle cx="49.9" cy="13.9" r="2.3" fill="#fff" fill-opacity=".75"/><circle cx="85.4" cy="36.2" r="6.7" fill="#F2A33C"/><circle cx="83.5" cy="34.3" r="1.8" fill="#fff" fill-opacity=".75"/><circle cx="80.6" cy="71.0" r="8.1" fill="#3CB5A0"/><circle cx="78.3" cy="68.7" r="2.2" fill="#fff" fill-opacity=".75"/><circle cx="41.0" cy="83.0" r="6.4" fill="#7B61D1"/><circle cx="39.2" cy="81.2" r="1.7" fill="#fff" fill-opacity=".75"/><circle cx="12.8" cy="65.6" r="8.4" fill="#3CB5A0"/><circle cx="10.4" cy="63.2" r="2.2" fill="#fff" fill-opacity=".75"/>
+  <circle cx="50" cy="50" r="16.5" fill="url(#hub)"/>
+  <circle cx="45.2" cy="44.6" r="4.4" fill="#fff" fill-opacity=".9"/>
+</svg>

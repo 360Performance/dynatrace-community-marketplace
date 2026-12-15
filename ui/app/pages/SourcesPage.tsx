@@ -10,6 +10,7 @@ import {
   Label,
   SearchInput,
   SecretInput,
+  Checkbox,
   Switch,
   TextInput,
 } from "@dynatrace/strato-components/forms";
@@ -35,7 +36,9 @@ import {
   addSource,
   deleteSource,
   listSources,
+  isDuplicateSource,
   setSourceEnabled,
+  updateSource,
   normalizeSourceUrl,
   type Source,
 } from "../sources";
@@ -62,6 +65,8 @@ export const SourcesPage = () => {
   const [togglingId, setTogglingId] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Source>();
+  const [editing, setEditing] = useState<Source>();
+  const [removeToken, setRemoveToken] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -79,22 +84,53 @@ export const SourcesPage = () => {
   const urlInvalid =
     url.trim() !== "" && !SOURCE_URL_PATTERN.test(normalizedUrl);
 
-  const closeAddDialog = () => {
+  const dialogOpen = addOpen || editing !== undefined;
+  const urlValid = url.trim() !== "" && !urlInvalid;
+  const duplicate =
+    urlValid && isDuplicateSource(sources ?? [], normalizedUrl, editing?.id);
+  // A stored token must not silently start being used for a different repository.
+  const tokenNeeded =
+    editing !== undefined &&
+    editing.hasToken &&
+    normalizedUrl.toLowerCase() !== editing.url.toLowerCase() &&
+    token === "" &&
+    !removeToken;
+
+  const closeDialog = () => {
     setAddOpen(false);
+    setEditing(undefined);
     setUrl("");
     setToken("");
     setDescription("");
+    setRemoveToken(false);
   };
 
-  const onAdd = async () => {
+  const openEdit = (source: Source) => {
+    setEditing(source);
+    setUrl(source.url);
+    setDescription(source.description);
+    setToken("");
+    setRemoveToken(false);
+  };
+
+  const onSave = async () => {
     setSaving(true);
     try {
-      await addSource(normalizedUrl, token, description.trim());
-      closeAddDialog();
+      if (editing) {
+        await updateSource(editing, {
+          url: normalizedUrl,
+          description: description.trim(),
+          token: token || undefined,
+          removeToken,
+        });
+      } else {
+        await addSource(normalizedUrl, token, description.trim());
+      }
+      closeDialog();
       await refresh();
       void scan();
     } catch (e) {
-      closeAddDialog();
+      closeDialog();
       setError(describeError(e));
     } finally {
       setSaving(false);
@@ -225,6 +261,7 @@ export const SourcesPage = () => {
                 </Button>
               </Menu.Trigger>
               <Menu.Content>
+                <Menu.Item onSelect={() => openEdit(rowData)}>Edit</Menu.Item>
                 <Menu.Item onSelect={() => setToDelete(rowData)}>
                   Remove
                 </Menu.Item>
@@ -305,19 +342,19 @@ export const SourcesPage = () => {
       )}
 
       <Modal
-        title="Add source"
-        show={addOpen}
-        onDismiss={closeAddDialog}
+        title={editing ? "Edit source" : "Add source"}
+        show={dialogOpen}
+        onDismiss={closeDialog}
         footer={
           <Flex gap={8}>
-            <Button onClick={closeAddDialog}>Cancel</Button>
+            <Button onClick={closeDialog}>Cancel</Button>
             <Button
               variant="accent"
               color="primary"
-              onClick={() => void onAdd()}
-              disabled={url.trim() === "" || urlInvalid || saving}
+              onClick={() => void onSave()}
+              disabled={!urlValid || duplicate || tokenNeeded || saving}
             >
-              Add source
+              {editing ? "Save" : "Add source"}
             </Button>
           </Flex>
         }
@@ -337,6 +374,9 @@ export const SourcesPage = () => {
               https://github.com/owner/repository.
             </Paragraph>
           )}
+          {duplicate && (
+            <Paragraph>This source is already configured.</Paragraph>
+          )}
           <FormField>
             <Label>Description (optional)</Label>
             <TextInput
@@ -347,9 +387,33 @@ export const SourcesPage = () => {
             />
           </FormField>
           <FormField>
-            <Label>Access token (for private repositories, optional)</Label>
-            <SecretInput value={token} onChange={setToken} />
+            <Label>
+              {editing
+                ? "Access token"
+                : "Access token (for private repositories, optional)"}
+            </Label>
+            <SecretInput
+              value={token}
+              onChange={setToken}
+              placeholder={
+                editing?.hasToken && !removeToken
+                  ? "Leave empty to keep the current token"
+                  : undefined
+              }
+              disabled={removeToken}
+            />
           </FormField>
+          {editing?.hasToken && (
+            <Checkbox value={removeToken} onChange={setRemoveToken}>
+              Remove the stored access token
+            </Checkbox>
+          )}
+          {tokenNeeded && (
+            <Paragraph>
+              You changed the link. Enter the access token again or remove it,
+              so that it is not used for a different repository.
+            </Paragraph>
+          )}
           <Paragraph>
             Use a GitHub personal access token with read access to the
             repository contents. It is stored as a secret that only app

@@ -73,16 +73,40 @@ export async function deleteSource(source: Source): Promise<void> {
   });
 }
 
+/** True if another source already points to the same link (GitHub names are case-insensitive). */
+export function isDuplicateSource(
+  sources: Source[],
+  url: string,
+  ignoreId?: string,
+): boolean {
+  return sources.some(
+    (source) =>
+      source.id !== ignoreId && source.url.toLowerCase() === url.toLowerCase(),
+  );
+}
+
+export interface SourceChanges {
+  enabled?: boolean;
+  url?: string;
+  description?: string;
+  /** A new token. Without it the stored token is kept. */
+  token?: string;
+  removeToken?: boolean;
+}
+
 /** Goes through an app function, because only functions can resubmit the secret token. */
-export async function setSourceEnabled(
+export async function updateSource(
   source: Source,
-  enabled: boolean,
+  changes: SourceChanges,
 ): Promise<void> {
   const response = await functions.call("update-source", {
-    data: { sourceId: source.id, enabled },
+    data: { sourceId: source.id, ...changes },
   });
   const result = (await response.json()) as { error?: string };
   if (result.error) {
     throw new Error(result.error);
   }
 }
+
+export const setSourceEnabled = (source: Source, enabled: boolean) =>
+  updateSource(source, { enabled });

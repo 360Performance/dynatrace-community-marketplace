@@ -3,7 +3,7 @@
 A Dynatrace app that installs and uninstalls other Dynatrace apps. It has these features:
 
 1. **Upload app**: on the Manage page, pick a .zip bundle in the browser and install it.
-2. **Sources and scanning**: configure GitHub organisations, users or single repositories (with an optional description and access token for private ones). Sources can be switched off without removing them. The start page scans them and lists the community apps found, with the latest release and the installed version, and installs or updates an app with one click.
+2. **Sources and scanning**: configure GitHub organisations, users or single repositories (with an optional description and access token for private ones). Sources can be edited and switched off without removing them, and the same link cannot be added twice. The start page scans them and lists the community apps found, with the latest release and the installed version, and installs or updates an app with one click.
 3. **Manage** (installed apps): list the apps in the `my` namespace with their version, source and status, and uninstall them after a confirmation. This app cannot uninstall itself.
 
 Installing a bundle for an app that already exists updates that app. The app polls the registry until the installation reaches `OK` or `ERROR`.
@@ -19,7 +19,7 @@ The app declares these scopes in `app.config.json`: `app-engine:apps:install`, `
 
 ## Sources and how apps are detected
 
-Sources are app settings objects (`settings/schemas/repository-source.schema.json`), shared by everyone who uses the app in the environment. The token is a `secret` property: the UI only sees a masked value, and only the app functions read it in plain text. To change a token, remove the source and add it again. Enabling or disabling a source runs in the function `api/update-source.function.ts`, because updating a settings object requires resubmitting its secret.
+Sources are app settings objects (`settings/schemas/repository-source.schema.json`), shared by everyone who uses the app in the environment. The token is a `secret` property: the UI only sees a masked value, and only the app functions read it in plain text. To replace or remove a token, edit the source. Changing the link of a source that has a token requires entering the token again or removing it. Editing, enabling and disabling a source run in the function `api/update-source.function.ts`, because updating a settings object requires resubmitting its secret.
 
 The function `api/scan-sources.function.ts` scans a source. A repository counts as a community app when its root contains an `app.config.json` (or `app.config.ts`) whose `app.id` is in the `my.` namespace and which has an `app.name` and `app.version`. Releases that provide a `.zip` asset are what can be installed; the newest stable release is used. Archived repositories are skipped, and at most the 100 most recently updated repositories of an organisation are scanned. Only github.com is supported.
 
@@ -70,7 +70,7 @@ ui/app/pages/SourcesPage.tsx     configure GitHub sources
 ui/app/pages/InstalledPage.tsx   installed apps and uninstall
 ui/app/hooks/ScanProvider.tsx    scan state shared between pages
 settings/schemas/                source settings schema
-api/update-source.function.ts    enable or disable a source
+api/update-source.function.ts    edit, enable or disable a source
 api/scan-sources.function.ts     scan a source for apps
 api/lib/github.ts                GitHub and settings helpers shared by the functions
 ui/app/hooks/useInstall.ts       install call, status polling and error text

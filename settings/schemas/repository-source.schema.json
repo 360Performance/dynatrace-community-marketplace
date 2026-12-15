@@ -1,0 +1,57 @@
+{
+  "$schema": "https://developer.dynatrace.com/docs-assets/schema_strict_apps.json",
+  "dynatrace": "1",
+  "schemaId": "repository-source",
+  "version": "1.1.0",
+  "displayName": "GitHub source",
+  "description": "A GitHub organisation, user or repository that is scanned for community apps",
+  "multiObject": true,
+  "maxObjects": 50,
+  "summaryPattern": "{url}",
+  "ordered": false,
+  "maturity": "GENERAL_AVAILABILITY",
+  "ownerBasedAccessControl": false,
+  "properties": {
+    "url": {
+      "displayName": "URL",
+      "description": "Link to a GitHub organisation, user or repository, for example https://github.com/my-org or https://github.com/my-org/my-app",
+      "type": "text",
+      "default": "",
+      "nullable": false,
+      "constraints": [
+        {
+          "type": "PATTERN",
+          "customMessage": "Use a link like https://github.com/owner or https://github.com/owner/repository, without a trailing slash",
+          "pattern": "^https://github\\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:/[A-Za-z0-9._-]{1,100})?$"
+        }
+      ]
+    },
+    "token": {
+      "displayName": "Access token",
+      "description": "GitHub personal access token with read access to contents and releases. Leave empty for public repositories.",
+      "type": "secret",
+      "default": "",
+      "nullable": false
+    },
+    "description": {
+      "displayName": "Description",
+      "description": "What this source provides, shown in the sources list",
+      "type": "text",
+      "default": "",
+      "nullable": false,
+      "constraints": [
+        {
+          "type": "LENGTH",
+          "maxLength": 200
+        }
+      ]
+    },
+    "enabled": {
+      "displayName": "Enabled",
+      "description": "Scan this source for community apps",
+      "type": "boolean",
+      "default": true,
+      "nullable": false
+    }
+  }
+}

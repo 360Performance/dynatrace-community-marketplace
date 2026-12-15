@@ -1,0 +1,69 @@
+# Community Marketplace
+
+A Dynatrace app that installs and uninstalls other Dynatrace apps. It has these features:
+
+1. **Upload app**: on the Manage page, pick a .zip bundle in the browser and install it.
+2. **Sources and scanning**: configure GitHub organisations, users or single repositories (with an optional description and access token for private ones). Sources can be switched off without removing them. The start page scans them and lists the community apps found, with the latest release and the installed version, and installs or updates an app with one click.
+3. **Manage** (installed apps): list the apps in the `my` namespace with their version, source and status, and uninstall them after a confirmation. This app cannot uninstall itself.
+
+Installing a bundle for an app that already exists updates that app. The app polls the registry until the installation reaches `OK` or `ERROR`.
+
+## How it works
+
+| Feature | Where it runs | Why |
+| --- | --- | --- |
+| Upload | UI calls `appEngineRegistryAppsClient.installApp` (`@dynatrace-sdk/client-app-engine-registry`) with the file as a `Blob` | No external request is needed. |
+| Install from a scanned repository | UI calls the app function `api/github-release.function.ts`, which downloads the release asset with the source's token and calls `installApp` | The browser cannot reach GitHub because of the CSP; app functions can, once the hosts are allowed. |
+
+The app declares these scopes in `app.config.json`: `app-engine:apps:install`, `app-engine:apps:run` (list apps, read status), `app-engine:apps:delete` (uninstall) and `app-settings:objects:read` / `app-settings:objects:write` (the configured sources). The user running the app needs the matching IAM permissions to install apps.
+
+## Sources and how apps are detected
+
+Sources are app settings objects (`settings/schemas/repository-source.schema.json`), shared by everyone who uses the app in the environment. The token is a `secret` property: the UI only sees a masked value, and only the app functions read it in plain text. To change a token, remove the source and add it again. Enabling or disabling a source runs in the function `api/update-source.function.ts`, because updating a settings object requires resubmitting its secret.
+
+The function `api/scan-sources.function.ts` scans a source. A repository counts as a community app when its root contains an `app.config.json` (or `app.config.ts`) whose `app.id` is in the `my.` namespace and which has an `app.name` and `app.version`. Releases that provide a `.zip` asset are what can be installed; the newest stable release is used. Archived repositories are skipped, and at most the 100 most recently updated repositories of an organisation are scanned. Only github.com is supported.
+
+Scanning needs several GitHub requests per repository. Without a token GitHub allows only 60 requests per hour, so use a token for organisations.
+
+## Setup
+
+Requirements: Node.js as listed on the [App Toolkit page](https://developer.dynatrace.com/quickstart/app-toolkit/) (currently 24 or newer; the toolkit warns about unsupported versions).
+
+```bash
+npm install
+# set "environmentUrl" in app.config.json to your environment
+npm run start     # dev server
+npm run lint
+npm run build
+npm run deploy
+```
+
+### Allow GitHub for the app function
+
+External requests from app functions are blocked by default. Open **Settings → General → External requests** and add:
+
+- `api.github.com`
+- the host GitHub redirects release downloads to, which currently is `release-assets.githubusercontent.com` (older redirects use `objects.githubusercontent.com`). If an install fails with a connection error, check which host the error names and add it.
+
+## Notes and limits
+
+- The app function rejects assets over 50 MB; the registry applies its own limits and reports violations.
+- A source's GitHub access token is stored as a secret that only the app functions can read. Use one for private repositories or to avoid the unauthenticated rate limit.
+- The app ID is `my.app.marketplace`. Changing the ID in `app.config.json` creates a different app, so the old one stays installed and its settings, such as the configured sources, do not carry over. Keep `OWN_APP_ID` in `ui/app/pages/InstalledPage.tsx` in sync with it.
+
+## Layout
+
+```text
+app.config.json                  app metadata and scopes
+api/github-release.function.ts   download a release asset and install it (runs in the Dynatrace JS runtime)
+ui/app/pages/HomePage.tsx        start page: description and scan results
+ui/app/pages/SourcesPage.tsx     configure GitHub sources
+ui/app/pages/InstalledPage.tsx   installed apps and uninstall
+ui/app/hooks/ScanProvider.tsx    scan state shared between pages
+settings/schemas/                source settings schema
+api/update-source.function.ts    enable or disable a source
+api/scan-sources.function.ts     scan a source for apps
+api/lib/github.ts                GitHub and settings helpers shared by the functions
+ui/app/hooks/useInstall.ts       install call, status polling and error text
+ui/app/components/               header and install status message
+```

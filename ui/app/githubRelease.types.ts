@@ -1,0 +1,33 @@
+// Mirrors the request and response types of the functions in api/.
+// The api and ui folders have separate tsconfig roots, so they cannot import each other.
+export interface ReleaseAsset {
+  id: string;
+  name: string;
+  size: number;
+}
+
+export interface Release {
+  id: number;
+  tag: string;
+  name: string;
+  prerelease: boolean;
+  publishedAt?: string;
+  assets: ReleaseAsset[];
+}
+
+export type GithubReleaseResponse =
+  { appId: string; warnings: string[] } | { error: string };
+
+export interface FoundApp {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  repository: string;
+  repositoryUrl: string;
+  releases: Release[];
+}
+
+export type ScanResponse =
+  | { apps: FoundApp[]; scannedRepositories: number; truncated: boolean }
+  | { error: string };

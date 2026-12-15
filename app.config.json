@@ -1,0 +1,33 @@
+{
+  "$schema": "./.dt-app/app.config.schema.json",
+  "environmentUrl": "https://abc12345.apps.dynatrace.com/",
+  "app": {
+    "name": "Community Marketplace",
+    "version": "0.9.3",
+    "icon": "./ui/assets/app-icon.png",
+    "description": "Install apps from a .zip upload or a GitHub release.",
+    "id": "my.app.marketplace",
+    "scopes": [
+      {
+        "name": "app-engine:apps:install",
+        "comment": "Install or update an app from an uploaded or downloaded .zip bundle."
+      },
+      {
+        "name": "app-engine:apps:run",
+        "comment": "List installed apps and read their status while the registry installs them."
+      },
+      {
+        "name": "app-engine:apps:delete",
+        "comment": "Uninstall apps."
+      },
+      {
+        "name": "app-settings:objects:read",
+        "comment": "Read the configured GitHub sources; app functions read their tokens."
+      },
+      {
+        "name": "app-settings:objects:write",
+        "comment": "Add and remove GitHub sources."
+      }
+    ]
+  }
+}

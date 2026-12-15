@@ -5,6 +5,7 @@ import {
   MessageContainer,
 } from "@dynatrace/strato-components/content";
 import { Flex } from "@dynatrace/strato-components/layouts";
+import Colors from "@dynatrace/strato-design-tokens/colors";
 import { RefreshIcon } from "@dynatrace/strato-icons";
 import {
   DataTable,
@@ -16,6 +17,7 @@ import {
   Paragraph,
 } from "@dynatrace/strato-components/typography";
 import { AppIcon } from "../components/AppIcon";
+import { CommunityBanner } from "../components/CommunityBanner";
 import { TableCell } from "../components/TableCell";
 import { TextCell } from "../components/TextCell";
 import { InstallStatus } from "../components/InstallStatus";
@@ -36,6 +38,21 @@ interface Row extends FoundAppWithSource {
 
 const WEBSITE = "https://360performance.net";
 
+/** True from the given width on; the banner artwork is hidden on narrow screens. */
+function useMinWidth(pixels: number): boolean {
+  const query = `(min-width: ${pixels}px)`;
+  const [matches, setMatches] = useState(
+    () => window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const onChange = () => setMatches(list.matches);
+    list.addEventListener("change", onChange);
+    return () => list.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
 export const HomePage = () => {
   const { apps, results, scanning, scanned, scannedAt, error, scan } =
     useScan();
@@ -44,6 +61,7 @@ export const HomePage = () => {
     Record<string, { version: string; iconHref?: string }>
   >({});
   const busy = state.phase === "installing";
+  const wide = useMinWidth(900);
 
   const refreshInstalled = useCallback(async () => {
     try {
@@ -157,14 +175,41 @@ export const HomePage = () => {
 
   return (
     <Flex flexDirection="column" gap={16} padding={16}>
-      <Heading level={2} as="h1">
-        Community Marketplace
-      </Heading>
-      <Paragraph>
-        Dynatrace has a great global community. Its members build apps and
-        extensions that make Dynatrace more useful, yet much of this work is
-        never published or shared, so others cannot use it or build on it.
-      </Paragraph>
+      <div
+        style={{
+          position: "relative",
+          overflow: "hidden",
+          borderRadius: 24,
+          background: Colors.Background.Container.Neutral.Default,
+          minHeight: 260,
+        }}
+      >
+        {wide && (
+          <div style={{ position: "absolute", inset: 0 }}>
+            <CommunityBanner />
+          </div>
+        )}
+        <Flex
+          flexDirection="column"
+          gap={12}
+          justifyContent="center"
+          style={{
+            position: "relative",
+            minHeight: 260,
+            padding: 40,
+            maxWidth: wide ? "55%" : undefined,
+          }}
+        >
+          <Heading level={2} as="h1">
+            Dynatrace, built by its community
+          </Heading>
+          <Paragraph>
+            Dynatrace has a great global community. Its members build apps and
+            extensions that make Dynatrace more useful, yet much of this work is
+            never published or shared, so others cannot use it or build on it.
+          </Paragraph>
+        </Flex>
+      </div>
       <Paragraph>
         The Dynatrace Community Marketplace © is an open platform to change
         that. It gives these valuable additions more visibility, so they can

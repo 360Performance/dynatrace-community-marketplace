@@ -28,6 +28,7 @@ import {
 } from "@dynatrace/strato-components/typography";
 import { PlusIcon, DotMenuIcon, RefreshIcon } from "@dynatrace/strato-icons";
 import { TableCell } from "../components/TableCell";
+import { TextCell } from "../components/TextCell";
 import { useScan, type SourceScanResult } from "../hooks/ScanProvider";
 import { describeError } from "../hooks/useInstall";
 import { TABLE_VARIANT } from "../tableVariant";
@@ -35,8 +36,9 @@ import {
   SOURCE_URL_PATTERN,
   addSource,
   deleteSource,
-  listSources,
-  isDuplicateSource,
+  listSourceRows,
+  findSourceByUrl,
+  createCuratedSource,
   setSourceEnabled,
   updateSource,
   normalizeSourceUrl,
@@ -48,6 +50,13 @@ interface Row extends Source {
   scanResult?: SourceScanResult;
 }
 
+const accessLabel = (source: Source) =>
+  source.hasToken
+    ? "Private (access token)"
+    : source.privateHint
+      ? "Private (token required)"
+      : "Public";
+
 const sourceType = (url: string) =>
   url.replace("https://github.com/", "").includes("/")
     ? "Repository"
@@ -56,6 +65,7 @@ const sourceType = (url: string) =>
 export const SourcesPage = () => {
   const { scan, scanning, results } = useScan();
   const [sources, setSources] = useState<Source[]>();
+  const [curatedKnown, setCuratedKnown] = useState(true);
   const [error, setError] = useState<string>();
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
@@ -70,7 +80,9 @@ export const SourcesPage = () => {
 
   const refresh = useCallback(async () => {
     try {
-      setSources(await listSources());
+      const { rows, curatedKnown: known } = await listSourceRows();
+      setSources(rows);
+      setCuratedKnown(known);
     } catch (e) {
       setError(describeError(e));
     }
@@ -86,8 +98,12 @@ export const SourcesPage = () => {
 
   const dialogOpen = addOpen || editing !== undefined;
   const urlValid = url.trim() !== "" && !urlInvalid;
-  const duplicate =
-    urlValid && isDuplicateSource(sources ?? [], normalizedUrl, editing?.id);
+  const duplicateOf = urlValid
+    ? findSourceByUrl(sources ?? [], normalizedUrl, editing?.id)
+    : undefined;
+  const duplicate = duplicateOf !== undefined;
+  // An untouched curated source is only stored once the user gives it a token.
+  const tokenMissing = editing?.virtual === true && token === "";
   // A stored token must not silently start being used for a different repository.
   const tokenNeeded =
     editing !== undefined &&
@@ -116,7 +132,20 @@ export const SourcesPage = () => {
   const onSave = async () => {
     setSaving(true);
     try {
-      if (editing) {
+      if (editing?.curated) {
+        // The link of a curated source cannot be changed, only the access token.
+        if (editing.virtual) {
+          await createCuratedSource(editing, {
+            enabled: false,
+            token: token || undefined,
+          });
+        } else {
+          await updateSource(editing, {
+            token: token || undefined,
+            removeToken,
+          });
+        }
+      } else if (editing) {
         await updateSource(editing, {
           url: normalizedUrl,
           description: description.trim(),
@@ -140,7 +169,11 @@ export const SourcesPage = () => {
   const onToggle = async (source: Source, enabled: boolean) => {
     setTogglingId(source.id);
     try {
-      await setSourceEnabled(source, enabled);
+      if (source.virtual) {
+        await createCuratedSource(source, { enabled });
+      } else {
+        await setSourceEnabled(source, enabled);
+      }
       await refresh();
       void scan();
     } catch (e) {
@@ -176,40 +209,65 @@ export const SourcesPage = () => {
       )
       .map((source) => ({
         ...source,
-        type: sourceType(source.url),
+        type: sourceType(source.url) + (source.curated ? " (curated)" : ""),
         scanResult: results.find((result) => result.sourceId === source.id),
       }));
   }, [sources, search, results]);
 
   const columns = useMemo<DataTableColumnDef<Row>[]>(
     () => [
-      { id: "url", header: "GitHub link", accessor: "url", width: "2fr" },
+      {
+        id: "url",
+        header: "GitHub link",
+        accessor: "url",
+        width: "2fr",
+        cell: ({ rowData }) => <TextCell>{rowData.url}</TextCell>,
+      },
       {
         id: "description",
         header: "Description",
         accessor: "description",
         width: "2fr",
+        cell: ({ rowData }) => <TextCell>{rowData.description}</TextCell>,
       },
-      { id: "type", header: "Type", accessor: "type" },
+      {
+        id: "type",
+        header: "Type",
+        accessor: "type",
+        width: "content",
+        cell: ({ rowData }) => <TextCell>{rowData.type}</TextCell>,
+      },
       {
         id: "access",
         header: "Access",
+        width: "content",
         // A source with an access token is treated as private, one without as public.
-        accessor: (row) => (row.hasToken ? "Private (access token)" : "Public"),
+        accessor: (row) => accessLabel(row),
+        cell: ({ rowData }) => <TextCell>{accessLabel(rowData)}</TextCell>,
       },
       {
         id: "lastScan",
         header: "Last scan",
+        width: "content",
         accessor: (row) =>
-          !row.enabled
-            ? "Disabled"
-            : row.scanResult
-              ? row.scanResult.error
-                ? "Error"
-                : "Ok"
-              : "",
+          row.withdrawn
+            ? "Withdrawn"
+            : !row.enabled
+              ? "Disabled"
+              : row.scanResult
+                ? row.scanResult.error
+                  ? "Error"
+                  : "Ok"
+                : "",
         cell: ({ rowData }) => {
-          const chip = !rowData.enabled ? (
+          const chip = rowData.withdrawn ? (
+            <Chip
+              color="warning"
+              title="The maintainers removed this source from the curated list"
+            >
+              Withdrawn
+            </Chip>
+          ) : !rowData.enabled ? (
             <Chip color="neutral">Disabled</Chip>
           ) : scanning ? (
             <Chip color="neutral">Scanning</Chip>
@@ -229,12 +287,13 @@ export const SourcesPage = () => {
         id: "status",
         header: "Status",
         alignment: "right",
+        width: "content",
         accessor: (row) => (row.enabled ? "Enabled" : "Disabled"),
         cell: ({ rowData }) => (
           <TableCell align="right">
             <Switch
               value={rowData.enabled}
-              disabled={togglingId === rowData.id}
+              disabled={togglingId === rowData.id || rowData.withdrawn}
               onChange={(enabled) => void onToggle(rowData, enabled)}
               aria-label={`Scan ${rowData.url}`}
             />
@@ -262,9 +321,11 @@ export const SourcesPage = () => {
               </Menu.Trigger>
               <Menu.Content>
                 <Menu.Item onSelect={() => openEdit(rowData)}>Edit</Menu.Item>
-                <Menu.Item onSelect={() => setToDelete(rowData)}>
-                  Remove
-                </Menu.Item>
+                {(!rowData.curated || rowData.withdrawn) && (
+                  <Menu.Item onSelect={() => setToDelete(rowData)}>
+                    Remove
+                  </Menu.Item>
+                )}
               </Menu.Content>
             </Menu>
           </TableCell>
@@ -282,8 +343,20 @@ export const SourcesPage = () => {
       </Heading>
       <Paragraph>
         GitHub organisations, users or single repositories that are scanned for
-        community apps. What is found is listed on the start page.
+        community apps. What is found is listed on the start page. Curated
+        sources come from the community list and are off until you switch them
+        on.
       </Paragraph>
+      {!curatedKnown && (
+        <MessageContainer variant="warning">
+          <MessageContainer.Title>
+            The curated list could not be loaded
+          </MessageContainer.Title>
+          <MessageContainer.Description>
+            Only your own sources are shown. Try again later.
+          </MessageContainer.Description>
+        </MessageContainer>
+      )}
       <Flex alignItems="flex-end" gap={16} flexFlow="wrap">
         <FormField>
           <Label>Search</Label>
@@ -357,7 +430,9 @@ export const SourcesPage = () => {
               variant="accent"
               color="primary"
               onClick={() => void onSave()}
-              disabled={!urlValid || duplicate || tokenNeeded || saving}
+              disabled={
+                !urlValid || duplicate || tokenNeeded || tokenMissing || saving
+              }
             >
               {editing ? "Save" : "Add source"}
             </Button>
@@ -370,6 +445,7 @@ export const SourcesPage = () => {
             <TextInput
               value={url}
               onChange={setUrl}
+              disabled={editing?.curated}
               placeholder="https://github.com/organisation or https://github.com/owner/repository"
             />
           </FormField>
@@ -380,17 +456,32 @@ export const SourcesPage = () => {
             </Paragraph>
           )}
           {duplicate && (
-            <Paragraph>This source is already configured.</Paragraph>
+            <Paragraph>
+              {duplicateOf?.curated
+                ? "This source is in the curated list. Switch it on there."
+                : "This source is already configured."}
+            </Paragraph>
           )}
-          <FormField>
-            <Label>Description (optional)</Label>
-            <TextInput
-              value={description}
-              onChange={setDescription}
-              maxLength={200}
-              placeholder="What this source provides"
-            />
-          </FormField>
+          {editing?.curated && (
+            <Paragraph>
+              This source comes from the curated list. Its link cannot be
+              changed, but you can add an access token.
+              {editing.privateHint && !editing.hasToken
+                ? " It is private, so it needs a token."
+                : ""}
+            </Paragraph>
+          )}
+          {!editing?.curated && (
+            <FormField>
+              <Label>Description (optional)</Label>
+              <TextInput
+                value={description}
+                onChange={setDescription}
+                maxLength={200}
+                placeholder="What this source provides"
+              />
+            </FormField>
+          )}
           <FormField>
             <Label>
               {editing

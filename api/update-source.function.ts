@@ -24,6 +24,7 @@ interface StoredSource {
   token?: string;
   description?: string;
   enabled?: boolean;
+  curated?: boolean;
 }
 
 /**
@@ -61,6 +62,9 @@ export default async function (
       next.token = payload.token;
     }
     if (typeof payload.url === "string" && payload.url !== current.url) {
+      if (current.curated) {
+        return { error: "The link of a curated source cannot be changed." };
+      }
       if (!SOURCE_URL_PATTERN.test(payload.url)) {
         return {
           error: "Enter a valid GitHub organisation or repository link.",

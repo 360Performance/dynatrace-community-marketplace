@@ -3,7 +3,7 @@
   "environmentUrl": "https://abc12345.apps.dynatrace.com/",
   "app": {
     "name": "Community Marketplace",
-    "version": "0.11.2",
+    "version": "0.12.1",
     "icon": "./ui/assets/app-icon.png",
     "description": "Find, install and manage community apps from GitHub sources.",
     "id": "my.app.marketplace",

@@ -25,6 +25,16 @@ The function `api/scan-sources.function.ts` scans a source. A repository counts 
 
 Scanning needs several GitHub requests per repository. Without a token GitHub allows only 60 requests per hour, so use a token for organisations.
 
+## Curated sources
+
+Besides their own sources, users see a **curated list** that is maintained in a separate repository, [dynatrace-community-marketplace-sources](https://github.com/360Performance/dynatrace-community-marketplace-sources) (`sources.json`). The function `api/curated-sources.function.ts` reads it through `raw.githubusercontent.com`, and the UI merges it with the user's sources.
+
+- Curated sources are **off by default**. A user switches one on, which stores it in the app settings (with `curated: true`).
+- The maintainers can set `enabled: false` for an entry to withdraw it from all users. A withdrawn source is no longer scanned, and a user who had switched it on can remove it.
+- The link of a curated source cannot be changed, in the UI or in `api/update-source.function.ts`. Users can add an access token, which is how curated private repositories work. An entry can set `private: true` so that users are told a token is needed.
+- A source the user added themselves wins over a curated entry with the same link.
+- If the curated list cannot be loaded, the Sources page warns and the user's own sources keep working.
+
 ## Scale and limits
 
 A scan costs GitHub requests: one to list a source's repositories, one per repository to look at its root, and three more for each app found (config file, releases, icon). GitHub allows 60 requests per hour without a token and 5,000 per hour with one, so use tokens for organisations.
@@ -81,6 +91,7 @@ ui/app/pages/InstalledPage.tsx   installed apps and uninstall
 ui/app/hooks/ScanProvider.tsx    scan state shared between pages
 settings/schemas/                source settings schema
 api/update-source.function.ts    edit, enable or disable a source
+api/curated-sources.function.ts  load the curated sources list
 api/scan-sources.function.ts     scan a source for apps
 api/lib/github.ts                GitHub and settings helpers shared by the functions
 ui/app/hooks/useInstall.ts       install call, status polling and error text

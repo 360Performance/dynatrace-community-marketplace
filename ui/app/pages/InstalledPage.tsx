@@ -27,7 +27,6 @@ import {
 } from "@dynatrace/strato-components/tables";
 import {
   Heading,
-  Link as TextLink,
   Paragraph,
   Strong,
 } from "@dynatrace/strato-components/typography";
@@ -38,6 +37,7 @@ import {
   UploadIcon,
 } from "@dynatrace/strato-icons";
 import { TableCell } from "../components/TableCell";
+import { TextCell } from "../components/TextCell";
 import { useScan, type FoundAppWithSource } from "../hooks/ScanProvider";
 import { installFromSource, isUpdateAvailable } from "../installFromSource";
 import { AppIcon } from "../components/AppIcon";
@@ -208,15 +208,11 @@ export const InstalledPage = () => {
         accessor: "name",
         width: "2fr",
         cell: ({ rowData }) => (
-          <TableCell>
-            <span
-              title={rowData.id}
-              style={{ display: "flex", alignItems: "center", gap: 12 }}
-            >
-              <AppIcon src={rowData.iconHref ?? rowData.found?.icon} />
-              {rowData.name}
-            </span>
-          </TableCell>
+          <TextCell
+            prefix={<AppIcon src={rowData.iconHref ?? rowData.found?.icon} />}
+          >
+            {rowData.name}
+          </TextCell>
         ),
       },
       {
@@ -226,17 +222,11 @@ export const InstalledPage = () => {
         accessor: (row) => row.repository ?? "Not from a configured source",
         cell: ({ rowData }) =>
           rowData.repository && rowData.repositoryUrl ? (
-            <TableCell>
-              <TextLink
-                href={rowData.repositoryUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {rowData.repository}
-              </TextLink>
-            </TableCell>
+            <TextCell href={rowData.repositoryUrl}>
+              {rowData.repository}
+            </TextCell>
           ) : (
-            <TableCell>Not from a configured source</TableCell>
+            <TextCell>Not from a configured source</TextCell>
           ),
       },
       {
@@ -245,6 +235,7 @@ export const InstalledPage = () => {
         accessor: "version",
         width: "content",
         maxWidth: 200,
+        cell: ({ rowData }) => <TextCell>{rowData.version}</TextCell>,
       },
       {
         id: "lastUpdate",

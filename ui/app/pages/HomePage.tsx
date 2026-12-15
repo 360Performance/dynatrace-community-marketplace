@@ -17,6 +17,7 @@ import {
 } from "@dynatrace/strato-components/typography";
 import { AppIcon } from "../components/AppIcon";
 import { TableCell } from "../components/TableCell";
+import { TextCell } from "../components/TextCell";
 import { InstallStatus } from "../components/InstallStatus";
 import { useScan, type FoundAppWithSource } from "../hooks/ScanProvider";
 import { useInstall } from "../hooks/useInstall";
@@ -88,15 +89,11 @@ export const HomePage = () => {
         accessor: "name",
         width: "1.5fr",
         cell: ({ rowData }) => (
-          <TableCell>
-            <span
-              title={rowData.id}
-              style={{ display: "flex", alignItems: "center", gap: 12 }}
-            >
-              <AppIcon src={rowData.icon ?? rowData.installedIcon} />
-              {rowData.name}
-            </span>
-          </TableCell>
+          <TextCell
+            prefix={<AppIcon src={rowData.icon ?? rowData.installedIcon} />}
+          >
+            {rowData.name}
+          </TextCell>
         ),
       },
       {
@@ -104,8 +101,14 @@ export const HomePage = () => {
         header: "Description",
         accessor: (row) => row.description ?? "",
         width: "2fr",
+        cell: ({ rowData }) => <TextCell>{rowData.description ?? ""}</TextCell>,
       },
-      { id: "repository", header: "Repository", accessor: "repository" },
+      {
+        id: "repository",
+        header: "Repository",
+        accessor: "repository",
+        cell: ({ rowData }) => <TextCell>{rowData.repository}</TextCell>,
+      },
       {
         id: "release",
         header: "Latest release",
@@ -163,11 +166,10 @@ export const HomePage = () => {
         never published or shared, so others cannot use it or build on it.
       </Paragraph>
       <Paragraph>
-        The <ExternalLink href={WEBSITE}>360Performance</ExternalLink> ©
-        Community Marketplace is an open platform to change that. It gives these
-        valuable additions more visibility, so they can provide real value to
-        other Dynatrace users, and it inspires others to enhance the
-        functionality of Dynatrace.
+        The Dynatrace Community Marketplace © is an open platform to change
+        that. It gives these valuable additions more visibility, so they can
+        provide real value to other Dynatrace users, and it inspires others to
+        enhance the functionality of Dynatrace.
       </Paragraph>
       <Paragraph>
         Inspired by our long history with Dynatrace, we at{" "}

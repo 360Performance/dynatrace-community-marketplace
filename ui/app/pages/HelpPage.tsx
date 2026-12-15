@@ -62,7 +62,7 @@ const EXTERNAL_HOSTS: Entry[] = [
   {
     name: "*.githubusercontent.com",
     purpose:
-      "The host GitHub redirects release downloads to, for example release-assets.githubusercontent.com or objects.githubusercontent.com.",
+      "The host GitHub redirects release downloads to, for example release-assets.githubusercontent.com or objects.githubusercontent.com. Also used to load the curated sources list from raw.githubusercontent.com.",
   },
 ];
 

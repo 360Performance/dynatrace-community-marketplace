@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { functions } from "@dynatrace-sdk/app-utils";
 import type { FoundApp, ScanResponse } from "../githubRelease.types";
-import { listSources, type Source } from "../sources";
+import { listScannableSources, type Source } from "../sources";
 import { describeError } from "./useInstall";
 
 export interface FoundAppWithSource extends FoundApp {
@@ -136,7 +136,7 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
     setScanning(true);
     setError(undefined);
     try {
-      const sources = (await listSources()).filter((s) => s.enabled);
+      const sources = await listScannableSources();
       const signature = signatureOf(sources);
       const cached = options?.useCache ? readCache(signature) : undefined;
       if (cached) {

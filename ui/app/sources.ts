@@ -1,5 +1,6 @@
 import { functions } from "@dynatrace-sdk/app-utils";
 import { appSettingsObjectsClient } from "@dynatrace-sdk/client-app-settings-v2";
+import { loadCuratedSources, type CuratedSource } from "./curated";
 
 const SCHEMA_ID = "repository-source";
 
@@ -11,6 +12,14 @@ export interface Source {
   enabled: boolean;
   /** The UI only receives a masked token, so it can tell whether one is set but not read it. */
   hasToken: boolean;
+  /** The source comes from the curated list; its link cannot be changed. */
+  curated: boolean;
+  /** A curated source the user has not touched yet, so nothing is stored for it. */
+  virtual?: boolean;
+  /** A stored curated source that the curated list no longer offers. */
+  withdrawn?: boolean;
+  /** The curated list says that an access token is needed. */
+  privateHint?: boolean;
 }
 
 export const SOURCE_URL_PATTERN =
@@ -40,6 +49,7 @@ export async function listSources(): Promise<Source[]> {
           token?: string;
           description?: string;
           enabled?: boolean;
+          curated?: boolean;
         }
       | undefined;
     return {
@@ -49,7 +59,79 @@ export async function listSources(): Promise<Source[]> {
       description: value?.description ?? "",
       enabled: value?.enabled !== false,
       hasToken: Boolean(value?.token),
+      curated: value?.curated === true,
     };
+  });
+}
+
+const sameUrl = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * All sources for the Sources page: the stored ones plus the curated entries the user has not
+ * touched yet. Curated sources are off until the user switches them on. `curatedKnown` is false
+ * if the curated list could not be loaded.
+ */
+export async function listSourceRows(): Promise<{
+  rows: Source[];
+  curatedKnown: boolean;
+}> {
+  const [stored, curated] = await Promise.all([
+    listSources(),
+    loadCuratedSources(),
+  ]);
+  const entryFor = (url: string) =>
+    curated?.find((entry) => sameUrl(entry.url, url));
+  const rows = stored.map((source): Source => {
+    if (!source.curated || !curated) {
+      return source;
+    }
+    const entry = entryFor(source.url);
+    return entry?.enabled
+      ? {
+          ...source,
+          description: entry.description,
+          privateHint: entry.private,
+        }
+      : { ...source, withdrawn: true };
+  });
+  const taken = new Set(stored.map((source) => source.url.toLowerCase()));
+  for (const entry of curated ?? []) {
+    // A source the user added themselves wins over the curated entry with the same link.
+    if (entry.enabled && !taken.has(entry.url.toLowerCase())) {
+      rows.push(virtualRow(entry));
+    }
+  }
+  return { rows, curatedKnown: curated !== undefined };
+}
+
+const virtualRow = (entry: CuratedSource): Source => ({
+  id: `curated:${entry.url}`,
+  version: "",
+  url: entry.url,
+  description: entry.description,
+  enabled: false,
+  hasToken: false,
+  curated: true,
+  virtual: true,
+  privateHint: entry.private,
+});
+
+/** The sources to scan: enabled ones, without curated sources the maintainers withdrew. */
+export async function listScannableSources(): Promise<Source[]> {
+  const [stored, curated] = await Promise.all([
+    listSources(),
+    loadCuratedSources(),
+  ]);
+  return stored.filter((source) => {
+    if (!source.enabled) {
+      return false;
+    }
+    if (!source.curated || !curated) {
+      return true;
+    }
+    return curated.some(
+      (entry) => entry.enabled && sameUrl(entry.url, source.url),
+    );
   });
 }
 
@@ -57,12 +139,33 @@ export async function addSource(
   url: string,
   token: string,
   description: string,
+  options: { curated?: boolean; enabled?: boolean } = {},
 ): Promise<void> {
   await appSettingsObjectsClient.postAppSettingsObject({
     body: {
       schemaId: SCHEMA_ID,
-      value: { url, token, description, enabled: true },
+      value: {
+        url,
+        token,
+        description,
+        enabled: options.enabled ?? true,
+        curated: options.curated ?? false,
+      },
     },
+  });
+}
+
+/**
+ * Stores a curated source the first time the user switches it on or gives it a token.
+ * Curated sources start switched off.
+ */
+export function createCuratedSource(
+  source: Source,
+  options: { enabled: boolean; token?: string },
+): Promise<void> {
+  return addSource(source.url, options.token ?? "", source.description, {
+    curated: true,
+    enabled: options.enabled,
   });
 }
 
@@ -73,15 +176,14 @@ export async function deleteSource(source: Source): Promise<void> {
   });
 }
 
-/** True if another source already points to the same link (GitHub names are case-insensitive). */
-export function isDuplicateSource(
+/** The other source that already points to the same link (GitHub names are case-insensitive). */
+export function findSourceByUrl(
   sources: Source[],
   url: string,
   ignoreId?: string,
-): boolean {
-  return sources.some(
-    (source) =>
-      source.id !== ignoreId && source.url.toLowerCase() === url.toLowerCase(),
+): Source | undefined {
+  return sources.find(
+    (source) => source.id !== ignoreId && sameUrl(source.url, url),
   );
 }
 

@@ -76,3 +76,9 @@ api/lib/github.ts                GitHub and settings helpers shared by the funct
 ui/app/hooks/useInstall.ts       install call, status polling and error text
 ui/app/components/               header and install status message
 ```
+
+## Contributing and licence
+
+This project was started by [360Performance](https://360performance.net) and invites all Dynatrace enthusiasts to contribute.
+
+It is licensed under the [PolyForm Shield License 1.0.0](LICENSE). In short, you may use, change and share it, including inside a company, but you may not use it to provide a product or service that competes with it or with products 360Performance offers using it. This is a source-available licence, not an open source licence in the OSI sense. The notice in [NOTICE](NOTICE) must be passed on with copies. This summary is not legal advice; the licence text applies.

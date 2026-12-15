@@ -23,6 +23,7 @@ import { CommunityBanner } from "../components/CommunityBanner";
 import { TableCell } from "../components/TableCell";
 import { TextCell } from "../components/TextCell";
 import { InstallStatus } from "../components/InstallStatus";
+import { StarRating } from "../components/StarRating";
 import { useScan, type FoundAppWithSource } from "../hooks/ScanProvider";
 import { useInstall } from "../hooks/useInstall";
 import {
@@ -136,6 +137,17 @@ export const HomePage = () => {
           pickRelease(row.releases)?.release.tag ??
           "No release with a .zip asset",
         width: "content",
+      },
+      {
+        id: "rating",
+        header: "Rating",
+        accessor: "stars",
+        width: "content",
+        cell: ({ rowData }) => (
+          <TableCell>
+            <StarRating stars={rowData.stars} />
+          </TableCell>
+        ),
       },
       {
         id: "actions",

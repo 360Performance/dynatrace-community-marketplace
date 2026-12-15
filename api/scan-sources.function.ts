@@ -32,6 +32,8 @@ export interface FoundApp {
   icon?: string;
   repository: string;
   repositoryUrl: string;
+  /** Number of GitHub stars of the repository. */
+  stars: number;
   /** Newest first. Only releases that provide a .zip asset are included. */
   releases: Release[];
 }
@@ -52,6 +54,7 @@ interface Repository {
   html_url: string;
   archived: boolean;
   description: string | null;
+  stargazers_count?: number;
 }
 
 interface AppIdentity {
@@ -188,6 +191,7 @@ async function scanRepository(
     description: identity.description || repository.description || undefined,
     repository: `${owner}/${repository.name}`,
     repositoryUrl: repository.html_url,
+    stars: repository.stargazers_count ?? 0,
     releases,
   };
 }

@@ -27,6 +27,8 @@ export interface FoundApp {
   icon?: string;
   repository: string;
   repositoryUrl: string;
+  /** Number of GitHub stars of the repository. */
+  stars: number;
   releases: Release[];
 }
 

@@ -4,6 +4,7 @@ import { Button } from "@dynatrace/strato-components/buttons";
 import {
   EmptyState,
   MessageContainer,
+  ProgressBar,
 } from "@dynatrace/strato-components/content";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Tooltip } from "@dynatrace/strato-components/overlays";
@@ -58,8 +59,16 @@ function useMinWidth(pixels: number): boolean {
 }
 
 export const HomePage = () => {
-  const { apps, results, scanning, scanned, scannedAt, error, scan } =
-    useScan();
+  const {
+    apps,
+    results,
+    scanning,
+    progress,
+    scanned,
+    scannedAt,
+    error,
+    scan,
+  } = useScan();
   const { state, start, reset } = useInstall();
   const [installed, setInstalled] = useState<
     Record<string, { version: string; iconHref?: string }>
@@ -102,6 +111,13 @@ export const HomePage = () => {
       })),
     [apps, installed],
   );
+
+  const repositories = results.reduce(
+    (sum, result) => sum + (result.scannedRepositories ?? 0),
+    0,
+  );
+  const plural = (count: number, one: string, many: string) =>
+    `${count} ${count === 1 ? one : many}`;
 
   const columns = useMemo<DataTableColumnDef<Row>[]>(
     () => [
@@ -286,16 +302,29 @@ export const HomePage = () => {
       </Paragraph>
 
       <Flex alignItems="center" gap={16} flexFlow="wrap">
-        <Button loading={scanning} disabled={busy} onClick={() => void scan()}>
+        <Button disabled={busy || scanning} onClick={() => void scan()}>
           <Button.Prefix>
             <RefreshIcon />
           </Button.Prefix>
           Scan sources
         </Button>
-        {scannedAt && (
+        {!scanning && scannedAt && (
           <Paragraph>Last scan: {scannedAt.toLocaleTimeString()}</Paragraph>
         )}
       </Flex>
+      {scanning && progress && (
+        <ProgressBar
+          value={progress.finished === 0 ? "indeterminate" : progress.finished}
+          max={progress.total}
+          aria-valuetext={`${progress.finished} of ${progress.total} sources scanned`}
+        >
+          <ProgressBar.Label>
+            {progress.finished === 0
+              ? `Scanning ${plural(progress.total, "source", "sources")}…`
+              : `${progress.finished} of ${plural(progress.total, "source", "sources")} scanned · ${plural(repositories, "repository", "repositories")} checked · ${plural(rows.length, "app", "apps")} found`}
+          </ProgressBar.Label>
+        </ProgressBar>
+      )}
       {error && (
         <MessageContainer variant="critical">
           <MessageContainer.Title>Scan failed</MessageContainer.Title>

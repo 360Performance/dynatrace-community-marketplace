@@ -35,6 +35,8 @@ interface ScanContextValue {
   apps: FoundAppWithSource[];
   results: SourceScanResult[];
   scanning: boolean;
+  /** Sources finished and total while a scan runs. */
+  progress?: { finished: number; total: number };
   /** True after the first scan finished, also when there are no sources. */
   scanned: boolean;
   /** When the shown results were fetched from GitHub. */
@@ -123,6 +125,10 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
   const [apps, setApps] = useState<FoundAppWithSource[]>([]);
   const [results, setResults] = useState<SourceScanResult[]>([]);
   const [scanning, setScanning] = useState(false);
+  const [progress, setProgress] = useState<{
+    finished: number;
+    total: number;
+  }>();
   const [scanned, setScanned] = useState(false);
   const [scannedAt, setScannedAt] = useState<Date>();
   const [error, setError] = useState<string>();
@@ -154,9 +160,11 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
         const done = outcomes.flatMap((o) => (o ? [o] : []));
         setApps(done.flatMap((o) => o.apps));
         setResults(done.map((o) => o.result));
+        setProgress({ finished: done.length, total: sources.length });
       };
       setApps([]);
       setResults([]);
+      setProgress({ finished: 0, total: sources.length });
       let next = 0;
       const worker = async () => {
         while (next < sources.length) {
@@ -187,6 +195,7 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
     } catch (e) {
       setError(describeError(e));
     } finally {
+      setProgress(undefined);
       setScanned(true);
       setScanning(false);
       running.current = false;
@@ -198,8 +207,17 @@ export const ScanProvider = ({ children }: { children: React.ReactNode }) => {
   }, [scan]);
 
   const value = useMemo(
-    () => ({ apps, results, scanning, scanned, scannedAt, error, scan }),
-    [apps, results, scanning, scanned, scannedAt, error, scan],
+    () => ({
+      apps,
+      results,
+      scanning,
+      progress,
+      scanned,
+      scannedAt,
+      error,
+      scan,
+    }),
+    [apps, results, scanning, progress, scanned, scannedAt, error, scan],
   );
   return <ScanContext.Provider value={value}>{children}</ScanContext.Provider>;
 };

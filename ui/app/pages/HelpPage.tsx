@@ -161,6 +161,24 @@ export const HelpPage = () => {
         the 100 most recently updated repositories of an organisation are
         scanned.
       </Paragraph>
+
+      <Heading level={3} as="h2">
+        6. Publishing apps for the marketplace
+      </Heading>
+      <Paragraph>
+        An app repository needs its app.config.json in the root, an app ID in
+        the "my" namespace, a version like 1.2.3 and a description of at most 80
+        characters. Publish a release tagged v followed by the version, with the
+        zip that dt-app builds attached. An icon (svg, png or jpg, up to 40 KB),
+        a LICENSE and a README are optional but recommended.
+      </Paragraph>
+      <Paragraph>
+        The check action in the marketplace repository verifies these
+        requirements in the release workflow. Attach the marketplace-manifest
+        json file it writes to the release, and the list shows a checkmark next
+        to the release. The checkmark shows that the check ran. It is not a
+        security review, so only install apps from sources you trust.
+      </Paragraph>
     </Flex>
   );
 };

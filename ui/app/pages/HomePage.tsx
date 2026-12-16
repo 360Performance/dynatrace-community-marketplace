@@ -6,8 +6,9 @@ import {
   MessageContainer,
 } from "@dynatrace/strato-components/content";
 import { Flex } from "@dynatrace/strato-components/layouts";
+import { Tooltip } from "@dynatrace/strato-components/overlays";
 import Colors from "@dynatrace/strato-design-tokens/colors";
-import { RefreshIcon } from "@dynatrace/strato-icons";
+import { CheckmarkIcon, RefreshIcon } from "@dynatrace/strato-icons";
 import {
   DataTable,
   type DataTableColumnDef,
@@ -137,6 +138,28 @@ export const HomePage = () => {
           pickRelease(row.releases)?.release.tag ??
           "No release with a .zip asset",
         width: "content",
+        cell: ({ rowData }) => {
+          const release = pickRelease(rowData.releases)?.release;
+          return (
+            <TableCell>
+              {release ? release.tag : "No release with a .zip asset"}
+              {release?.checked && (
+                <Tooltip text="This release passed the Community Marketplace check. It meets the published requirements; it is not a security review.">
+                  <span
+                    role="img"
+                    aria-label="Checked"
+                    style={{
+                      display: "inline-flex",
+                      color: Colors.Charts.Status.Ideal.Default,
+                    }}
+                  >
+                    <CheckmarkIcon />
+                  </span>
+                </Tooltip>
+              )}
+            </TableCell>
+          );
+        },
       },
       {
         id: "rating",

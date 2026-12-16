@@ -35,6 +35,12 @@ jobs:
             fi
           done
 
+      # Dogfooding: the same check offered to app authors; its manifest marks the release as checked.
+      - name: Check the app against the marketplace requirements
+        uses: ./.github/actions/validate-app
+        with:
+          tag: ${{ github.ref_name }}
+
       - name: Lint
         run: npm run lint
 
@@ -51,6 +57,6 @@ jobs:
         run: mv out/artifact.zip "out/community-marketplace-${GITHUB_REF_NAME#v}.zip"
 
       - name: Create the release
-        run: gh release create "$GITHUB_REF_NAME" out/*.zip --title "Community Marketplace ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip marketplace-manifest.json --title "Community Marketplace ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

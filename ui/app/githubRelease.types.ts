@@ -12,6 +12,8 @@ export interface Release {
   name: string;
   prerelease: boolean;
   publishedAt?: string;
+  /** The release passed the marketplace check action. */
+  checked: boolean;
   assets: ReleaseAsset[];
 }
 

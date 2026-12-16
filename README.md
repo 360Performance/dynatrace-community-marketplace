@@ -21,9 +21,43 @@ The app declares these scopes in `app.config.json`: `app-engine:apps:install`, `
 
 Sources are app settings objects (`settings/schemas/repository-source.schema.json`), shared by everyone who uses the app in the environment. The token is a `secret` property: the UI only sees a masked value, and only the app functions read it in plain text. To replace or remove a token, edit the source. Changing the link of a source that has a token requires entering the token again or removing it. Editing, enabling and disabling a source run in the function `api/update-source.function.ts`, because updating a settings object requires resubmitting its secret.
 
-The function `api/scan-sources.function.ts` scans a source. A repository counts as a community app when its root contains an `app.config.json` (or `app.config.ts`) whose `app.id` is in the `my.` namespace and which has an `app.name` and `app.version`. The icon named in `app.icon` (svg, png or jpg, up to 100 KB) is loaded too. Releases that provide a `.zip` asset are what can be installed; the newest stable release is used. Archived repositories are skipped, and at most the 100 most recently updated repositories of an organisation are scanned. Only github.com is supported.
+The function `api/scan-sources.function.ts` scans a source. A repository counts as a community app when its root contains an `app.config.json` (or `app.config.ts`) whose `app.id` is in the `my.` namespace and which has an `app.name` and `app.version`. The icon named in `app.icon` (svg, png or jpg, up to 40 KB) is loaded too. Releases that provide a `.zip` asset are what can be installed; the newest stable release is used. Archived repositories are skipped, and at most the 100 most recently updated repositories of an organisation are scanned. Only github.com is supported.
 
 Scanning needs several GitHub requests per repository. Without a token GitHub allows only 60 requests per hour, so use a token for organisations.
+
+## Publishing apps for the marketplace
+
+The marketplace lists a repository when it meets these requirements. Nothing else about the repository layout matters, because what gets installed is the zip that `dt-app` builds.
+
+| Requirement | Why |
+| --- | --- |
+| `app.config.json` (or `app.config.ts`) in the repository root | The scan only looks at the root |
+| `app.id` in the `my.` namespace, a name and a version like `1.2.3` | Only custom apps can be installed |
+| `app.description` of at most 80 characters | Dynatrace rejects longer ones; the list shows it |
+| A release tagged `v<version>` with the zip built by `dt-app` attached | The marketplace installs from the newest release with a `.zip` asset |
+| Optional: icon (svg, png or jpg, up to 40 KB), `LICENSE`, `README.md` | Shown in the list, and others need to know how they may use the app |
+
+### Check action
+
+The composite action `.github/actions/validate-app` checks these requirements and writes `marketplace-manifest.json`. Attach that file to the release and the marketplace shows a checkmark next to the release in the list. Example for the release workflow of an app repository:
+
+```yaml
+- uses: actions/setup-node@v7
+  with:
+    node-version: "24"
+- uses: 360Performance/dynatrace-community-marketplace/.github/actions/validate-app@v0.16.0
+  with:
+    tag: ${{ github.ref_name }}
+    build: "true" # also runs npm ci and dt-app build
+# ...build the zip, then attach it with the manifest:
+- run: gh release create "$GITHUB_REF_NAME" out/*.zip marketplace-manifest.json --generate-notes
+  env:
+    GH_TOKEN: ${{ github.token }}
+```
+
+Use the latest release tag of this repository instead of `v0.16.0`. The same check can also run on pull requests; just do not attach the manifest there. This repository uses the action in its own release workflow.
+
+The checkmark means the release carries the manifest, so the repository ran the check. It is not a security review and anyone can attach the file by hand; users decide for themselves which sources to trust, and the curated list is maintained by hand.
 
 ## Curated sources
 

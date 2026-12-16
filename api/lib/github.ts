@@ -3,6 +3,8 @@ import { appSettingsObjectsClient } from "@dynatrace-sdk/client-app-settings-v2"
 
 export const GITHUB_API = "https://api.github.com";
 export const SOURCE_SCHEMA_ID = "repository-source";
+// Written by the check action of the marketplace; a release that carries it passed the check.
+const MANIFEST_ASSET = "marketplace-manifest.json";
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 const SOURCE_URL_PATTERN = /^https:\/\/github\.com\/([^/]+)(?:\/([^/]+))?$/;
@@ -19,6 +21,8 @@ export interface Release {
   name: string;
   prerelease: boolean;
   publishedAt?: string;
+  /** The release carries the manifest written by the marketplace check action. */
+  checked: boolean;
   assets: ReleaseAsset[];
 }
 
@@ -114,6 +118,7 @@ export async function listReleases(
       name: release.name || release.tag_name,
       prerelease: release.prerelease,
       publishedAt: release.published_at ?? undefined,
+      checked: release.assets.some((asset) => asset.name === MANIFEST_ASSET),
       assets: release.assets
         .filter((asset) => asset.name.toLowerCase().endsWith(".zip"))
         .map((asset) => ({

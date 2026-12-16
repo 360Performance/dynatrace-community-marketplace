@@ -8,6 +8,24 @@ A Dynatrace app that installs and uninstalls other Dynatrace apps. It has these 
 
 Installing a bundle for an app that already exists updates that app. The app polls the registry until the installation reaches `OK` or `ERROR`.
 
+## Installing the Marketplace
+
+You can install the Community Marketplace without building it. The first install is a manual upload. After that, the Marketplace can update itself from its own releases.
+
+1. Open the [latest release](https://github.com/360Performance/dynatrace-community-marketplace/releases/latest) and download the zip, for example `community-marketplace-<version>.zip`. Don't unpack it.
+2. In Dynatrace, open the **Dynatrace Hub** app and go to **Manage**.
+3. Choose **Upload app**, select the downloaded zip and confirm the installation.
+4. Open **Community Marketplace** from the launcher.
+
+Before the first scan, an environment administrator needs to:
+
+- allow the GitHub hosts under **Settings → General → External requests** (see [Allow GitHub for the app function](#allow-github-for-the-app-function)), and
+- give the users of the app the permissions listed under [How it works](#how-it-works) (for example through an IAM policy bound to their group). The permissions are also listed on the Help page of the app.
+
+### Updating
+
+Once the Marketplace is installed, you don't need to upload anything again. Add this repository as a source on the **Sources** page (or enable the curated source of 360Performance), run **Scan sources** and press **Update** on the Community Marketplace row. Reload the browser afterwards. Uploading a newer zip in the Hub works too.
+
 ## How it works
 
 | Feature | Where it runs | Why |

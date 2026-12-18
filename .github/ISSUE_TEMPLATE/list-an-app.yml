@@ -1,0 +1,73 @@
+name: Get an app listed
+description: Ask for an app to be added to the curated list of the Community Marketplace
+title: "List app: <app name>"
+labels: ["app-listing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your app. Anyone can already add a repository or organisation as a source in the
+        marketplace. The curated list is maintained by hand in the
+        [sources repository](https://github.com/360Performance/dynatrace-community-marketplace-sources); the maintainers
+        add listed apps there.
+  - type: input
+    id: repository
+    attributes:
+      label: Repository or organisation
+      description: Link on github.com, for example https://github.com/my-org/my-app
+    validations:
+      required: true
+  - type: input
+    id: app-id
+    attributes:
+      label: App ID
+      description: The `app.id` from your `app.config.json`. It has to be in the `my.` namespace.
+      placeholder: my.example.app
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What does the app do?
+      description: A few sentences. The list shows the `app.description` (at most 80 characters).
+    validations:
+      required: true
+  - type: dropdown
+    id: visibility
+    attributes:
+      label: Who can see the repository?
+      options:
+        - Public
+        - Private, access on request
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Latest release
+      description: Link to a release that has the zip built by `dt-app` attached.
+    validations:
+      required: true
+  - type: checkboxes
+    id: requirements
+    attributes:
+      label: Requirements
+      description: See the "How to add your own app" section of the wiki.
+      options:
+        - label: "`app.config.json` is in the repository root and has an `app.id` in the `my.` namespace, a name and a version"
+          required: true
+        - label: "`app.description` is at most 80 characters"
+          required: true
+        - label: "The release is tagged `v<version>` and has the zip attached"
+          required: true
+        - label: "The repository has a LICENSE that says how others may use the app"
+          required: false
+        - label: "The release also carries the `marketplace-manifest.json` from the check action"
+          required: false
+  - type: textarea
+    id: contact
+    attributes:
+      label: Anything else
+      description: For a private repository, how people should ask you for access. Never paste tokens or secrets here.
+    validations:
+      required: false

@@ -1,0 +1,50 @@
+name: Request access to a private app
+description: Ask for access to an app that is in a private repository
+title: "Access request: <app name>"
+labels: ["access-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Apps in private repositories can only be installed by people the repository owner has given access to. The
+        owner decides; the marketplace maintainers pass your request on. Once you have access, add the repository as a
+        source in the marketplace together with a GitHub access token that can read it.
+
+        **Never paste an access token or other secret into this issue.**
+  - type: input
+    id: app
+    attributes:
+      label: App or repository
+      description: Name of the app, or the repository link if you know it
+    validations:
+      required: true
+  - type: input
+    id: github-user
+    attributes:
+      label: Your GitHub username
+      description: The account the owner should give access to
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why do you need the app?
+      description: What you want to use it for, so the owner can decide
+    validations:
+      required: true
+  - type: input
+    id: organisation
+    attributes:
+      label: Your organisation
+      description: Optional
+    validations:
+      required: false
+  - type: checkboxes
+    id: understood
+    attributes:
+      label: Before you submit
+      options:
+        - label: "I understand that the repository owner decides on access and that it may take time or be declined"
+          required: true
+        - label: "I have not posted any token or secret in this issue"
+          required: true

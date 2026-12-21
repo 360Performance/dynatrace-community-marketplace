@@ -58,6 +58,7 @@ export async function installFromSource(
       owner,
       repo,
       assetId: pick.assetId,
+      manifestAssetId: pick.release.manifestAssetId,
       sourceId: app.sourceId,
     },
   });

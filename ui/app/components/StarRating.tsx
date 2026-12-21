@@ -31,10 +31,16 @@ const Star = ({ filled }: { filled: boolean }) => (
   </svg>
 );
 
-/** Five stars filled by the number of GitHub stars; the exact count is in the tooltip. */
-export const StarRating = ({ stars }: { stars: number }) => {
+/** Five stars filled by the number of GitHub stars; the exact count and the downloads are in the tooltip. */
+export const StarRating = ({
+  stars,
+  downloads,
+}: {
+  stars: number;
+  downloads: number;
+}) => {
   const rating = ratingFor(stars);
-  const label = `${stars} ${stars === 1 ? "star" : "stars"} on GitHub`;
+  const label = `${stars} ${stars === 1 ? "star" : "stars"} on GitHub · ${downloads} ${downloads === 1 ? "download" : "downloads"} of all releases`;
   return (
     <Tooltip text={label}>
       <Flex gap={2} role="img" aria-label={label}>

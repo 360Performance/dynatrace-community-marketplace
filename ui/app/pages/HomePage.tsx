@@ -184,7 +184,7 @@ export const HomePage = () => {
         width: "content",
         cell: ({ rowData }) => (
           <TableCell>
-            <StarRating stars={rowData.stars} />
+            <StarRating stars={rowData.stars} downloads={rowData.downloads} />
           </TableCell>
         ),
       },

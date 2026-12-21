@@ -4,6 +4,7 @@ export interface ReleaseAsset {
   id: string;
   name: string;
   size: number;
+  downloads: number;
 }
 
 export interface Release {
@@ -14,6 +15,7 @@ export interface Release {
   publishedAt?: string;
   /** The release passed the marketplace check action. */
   checked: boolean;
+  manifestAssetId?: string;
   assets: ReleaseAsset[];
 }
 
@@ -31,6 +33,8 @@ export interface FoundApp {
   repositoryUrl: string;
   /** Number of GitHub stars of the repository. */
   stars: number;
+  /** Downloads of the .zip assets across the listed releases. */
+  downloads: number;
   releases: Release[];
 }
 

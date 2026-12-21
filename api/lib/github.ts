@@ -13,6 +13,8 @@ export interface ReleaseAsset {
   id: string;
   name: string;
   size: number;
+  /** How often GitHub counted this asset as downloaded. */
+  downloads: number;
 }
 
 export interface Release {
@@ -23,6 +25,8 @@ export interface Release {
   publishedAt?: string;
   /** The release carries the manifest written by the marketplace check action. */
   checked: boolean;
+  /** Id of the manifest asset. Installing fetches it once, so GitHub's download count of the manifest counts installs through the marketplace. */
+  manifestAssetId?: string;
   assets: ReleaseAsset[];
 }
 
@@ -33,7 +37,12 @@ interface GithubRelease {
   prerelease: boolean;
   draft: boolean;
   published_at: string | null;
-  assets: { id: number; name: string; size: number }[];
+  assets: {
+    id: number;
+    name: string;
+    size: number;
+    download_count?: number;
+  }[];
 }
 
 export class GithubError extends Error {
@@ -119,12 +128,16 @@ export async function listReleases(
       prerelease: release.prerelease,
       publishedAt: release.published_at ?? undefined,
       checked: release.assets.some((asset) => asset.name === MANIFEST_ASSET),
+      manifestAssetId: release.assets.find(
+        (asset) => asset.name === MANIFEST_ASSET,
+      )?.id.toString(),
       assets: release.assets
         .filter((asset) => asset.name.toLowerCase().endsWith(".zip"))
         .map((asset) => ({
           id: String(asset.id),
           name: asset.name,
           size: asset.size,
+          downloads: asset.download_count ?? 0,
         })),
     }));
 }

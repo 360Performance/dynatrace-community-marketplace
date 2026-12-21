@@ -15,6 +15,8 @@ import {
 const MAX_REPOSITORIES = 100;
 const CONCURRENCY = 5;
 const RELEASES_PER_APP = 5;
+// One request lists this many releases; the download total covers all of them, the list shows the newest few.
+const RELEASES_COUNTED = 100;
 // Dynatrace app ids: a lowercase namespace and at least one more dot-separated segment.
 const APP_ID_PATTERN =
   /^[a-z0-9]+(?:[.-][a-z0-9]+)*\.[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
@@ -34,6 +36,8 @@ export interface FoundApp {
   repositoryUrl: string;
   /** Number of GitHub stars of the repository. */
   stars: number;
+  /** Downloads of the .zip assets across the listed releases of the repository. */
+  downloads: number;
   /** Newest first. Only releases that provide a .zip asset are included. */
   releases: Release[];
 }
@@ -171,10 +175,15 @@ async function scanRepository(
     return undefined;
   }
   let releases: Release[] = [];
+  let downloads = 0;
   try {
-    releases = (
-      await listReleases(owner, repository.name, token, RELEASES_PER_APP)
+    const withZip = (
+      await listReleases(owner, repository.name, token, RELEASES_COUNTED)
     ).filter((release) => release.assets.length > 0);
+    downloads = withZip
+      .flatMap((release) => release.assets)
+      .reduce((sum, asset) => sum + asset.downloads, 0);
+    releases = withZip.slice(0, RELEASES_PER_APP);
   } catch (error) {
     // Rate limits apply to the whole scan; other release problems only affect this repository.
     if (error instanceof GithubError && error.status === 403) {
@@ -192,6 +201,7 @@ async function scanRepository(
     repository: `${owner}/${repository.name}`,
     repositoryUrl: repository.html_url,
     stars: repository.stargazers_count ?? 0,
+    downloads,
     releases,
   };
 }

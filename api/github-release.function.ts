@@ -20,6 +20,8 @@ export interface GithubReleaseRequest {
   owner: string;
   repo: string;
   assetId: string;
+  /** The release's manifest asset, if it has one. */
+  manifestAssetId?: string;
   sourceId: string;
 }
 
@@ -76,6 +78,7 @@ async function installAsset(
   if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
     throw new Error("The selected release asset is not a valid .zip archive.");
   }
+  await countInstall(request, token);
   const stub = await appEngineRegistryAppsClient.installApp({
     body: new Blob([bytes], { type: "application/zip" }),
   });
@@ -85,4 +88,31 @@ async function installAsset(
       warning.message ? [warning.message] : [],
     ),
   };
+}
+
+/**
+ * Downloads the release's manifest, a few hundred bytes, and drops it. GitHub counts every download
+ * of an asset, and nothing else in the marketplace fetches the manifest, so the manifest's count
+ * is the number of installs through the marketplace (the zip's count also includes browser downloads).
+ * Failing here never fails the install.
+ */
+async function countInstall(
+  request: GithubReleaseRequest,
+  token: string | undefined,
+): Promise<void> {
+  if (
+    typeof request.manifestAssetId !== "string" ||
+    !ASSET_ID_PATTERN.test(request.manifestAssetId)
+  ) {
+    return;
+  }
+  try {
+    const response = await fetch(
+      `${GITHUB_API}/repos/${request.owner}/${request.repo}/releases/assets/${request.manifestAssetId}`,
+      { headers: githubHeaders("application/octet-stream", token) },
+    );
+    await response.arrayBuffer();
+  } catch {
+    // Only statistics.
+  }
 }
